@@ -93,6 +93,9 @@ struct ChatView: View {
                 }
                 Button("Profile, topics & reminders", systemImage: "person.text.rectangle") { app.openProfile() }
                 Button("Send feedback", systemImage: "exclamationmark.bubble") { showFeedback = true }
+                Button("Watch the demo", systemImage: "play.circle") {
+                    withAnimation(.easeOut(duration: 0.3)) { app.showingDemo = true }
+                }
                 Link(destination: API.shared.baseURL.appendingPathComponent("support")) {
                     Label("Support", systemImage: "questionmark.circle")
                 }
@@ -128,6 +131,7 @@ struct ChatView: View {
                 .padding(.horizontal, 16).padding(.vertical, 16)
             }
             .scrollDismissesKeyboard(.interactively)
+            .tapToHideKeyboard($typing)
             .onChange(of: chat.messages.last?.text) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
             .onChange(of: chat.messages.count) { _, _ in
                 withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) }
@@ -183,6 +187,7 @@ struct ChatView: View {
     // ---------- the message box ----------
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
+            if typing { HideKeyboardButton { typing = false } }
             TextField("Ask sfMate anything about Saint Francis…", text: $draft, axis: .vertical)
                 .lineLimit(1...5)
                 .focused($typing)
@@ -200,6 +205,7 @@ struct ChatView: View {
             .disabled(!canSend && !chat.busy)
             .accessibilityLabel(chat.busy ? "Stop" : "Send")
         }
+        .animation(.easeOut(duration: 0.15), value: typing)
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 10)
         .background(Color.sfBackground)
     }
@@ -258,7 +264,12 @@ struct MessageRow: View {
                 if message.state == .stopped {
                     Text("(stopped)").italic().font(.system(size: 15)).foregroundStyle(Color.sfMuted)
                 } else {
-                    TypingDots().padding(.vertical, 4)
+                    HStack(spacing: 10) {
+                        TypingDots().padding(.vertical, 4)
+                        if let status = message.status {
+                            Text("\(status)…").font(.system(size: 14)).foregroundStyle(Color.sfMuted)
+                        }
+                    }
                     if message.waking {
                         Text("Waking up sfMate's brain… the first question after a quiet spell can take a minute or two.")
                             .font(.system(size: 13)).foregroundStyle(Color.sfMuted)

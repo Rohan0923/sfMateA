@@ -60,6 +60,85 @@ struct ReminderDay: Decodable {
 
 struct RemindersResponse: Decodable { let days: [ReminderDay] }
 
+/// One of the student's own reminders, "bring cleats" (sfmate/app/my.py). Not the liturgy and activity day ones above.
+struct MyReminder: Decodable, Identifiable, Equatable {
+    let id: Int
+    let text: String
+    let due_at: String      // ISO 8601, school time
+    let due: Bool           // its time has come and it isn't ticked off
+    let done_at: String?
+}
+
+struct MyRemindersResponse: Decodable {
+    let due: [MyReminder]        // earliest first
+    let upcoming: [MyReminder]   // earliest first
+    let done: [MyReminder]       // finished in the last week, newest first
+}
+
+/// The Today tab (GET /today, sfmate/app/today.py): everything on it except the student's own reminders.
+struct TodayPage: Decodable {
+    struct Day: Decodable {
+        let label: String     // "Wednesday, September 23"
+        let badge: String?    // the day code, "B1", when the day has one
+        let kind: String      // brown, gold, special (liturgy or activity schedule), off, other
+        let title: String     // "Brown day", "No school", "Final Exams"
+        let detail: String    // "8:05 AM – 2:30 PM", "Christmas Break"
+        let note: String      // "Mass of St. Joseph"
+    }
+    struct Dish: Decodable, Hashable {
+        let name: String      // the cafe's line cut down to the dish
+        let price: String
+        let note: String      // "Vegetarian"
+        let full: String      // the cafe's own wording
+    }
+    struct Lunch: Decodable {
+        let items: [Dish]
+        let url: String
+    }
+    struct Line: Decodable, Hashable {
+        let topic: String
+        let label: String     // "Birthdays", "Clubs & events"
+        let text: String
+    }
+    struct Announcements: Decodable {
+        let state: String     // none (no email today), writing, unavailable, ready
+        let lines: [Line]     // one per topic in the student's Announcement Preferences
+    }
+    struct Upcoming: Decodable, Hashable {
+        let date: String      // YYYY-MM-DD
+        let title: String
+        let detail: String
+        let days_away: Int
+    }
+    /// One thing in the To Do list on the student's own Schoology (Upcoming Work).
+    struct Assignment: Decodable, Hashable, Identifiable {
+        let key: String?      // "COURSE|title|YYYY-MM-DD": the same assignment from one read to the next
+        let date: String      // YYYY-MM-DD
+        let time: String      // "8:05 AM"
+        let title: String
+        let course: String
+        let days_away: Int    // below 0 once it's past
+        let overdue: Bool?
+        var id: String { key ?? "\(course)|\(title)|\(date)" }
+    }
+    /// Their GPA now, from each class's current letter grade (not the official transcript GPA).
+    struct GPA: Decodable {
+        struct Class: Decodable, Hashable { let course: String; let letter: String; let honors: Bool }
+        let weighted: Double
+        let unweighted: Double
+        let classes: [Class]
+        let as_of: String     // when the gradebook was read (ISO 8601)
+    }
+
+    let day: Day
+    let lunch: Lunch
+    let announcements: Announcements?   // nil unless this is a school (@sfhs.com) account
+    let coming_up: [Upcoming]
+    let assignments: [Assignment]?   // nil unless they've connected their Schoology
+    let gpa: GPA?
+    let calendar_url: String
+}
+
 struct Source: Decodable, Hashable, Identifiable {
     let n: Int
     let title: String
@@ -70,12 +149,25 @@ struct Source: Decodable, Hashable, Identifiable {
 enum StreamEvent {
     case sources([Source])
     case delta(String)
+    case status(String)         // the Work tab's steps: "Planning the calculation"
+    case browse(BrowseStep)     // the Work tab: the model's next step in the browser
+}
+
+/// A step the Work tab's model takes in the Schoology browser: click one of the numbered links or buttons the page
+/// was sent with, or go back.
+struct BrowseStep: Decodable {
+    let click: Int?
+    let back: Bool?
+    let home: Bool?      // open Schoology's home page (an assignment question starts there, for its To Do list)
+    let label: String?   // the link's words, to show ("Grades")
 }
 
 private struct ErrorBody: Decodable { let detail: String? }
 private struct EventBody: Decodable {
     let sources: [Source]?
     let delta: String?
+    let status: String?
+    let browse: BrowseStep?
     let error: String?
     let done: Bool?
 }
@@ -119,6 +211,9 @@ final class API {
 
     private static func failure(_ status: Int, _ data: Data) -> APIError {
         let detail = (try? JSONDecoder().decode(ErrorBody.self, from: data))?.detail
+        if status == 404 && (detail == nil || detail == "Not Found") {   // the server is older than this app
+            return APIError(status: status, message: "This part of sfMate isn't on its server yet. Try again in a few minutes.")
+        }
         return APIError(status: status, message: detail ?? "Something went wrong (\(status))")
     }
 
@@ -173,6 +268,8 @@ final class API {
                         else { continue }
                         if let sources = event.sources { continuation.yield(.sources(sources)) }
                         if let delta = event.delta { continuation.yield(.delta(delta)) }
+                        if let status = event.status { continuation.yield(.status(status)) }
+                        if let browse = event.browse { continuation.yield(.browse(browse)) }
                         if let error = event.error { throw APIError(status: 200, message: error) }
                         if event.done == true { done = true; break }
                     }

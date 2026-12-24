@@ -3,14 +3,31 @@ import SwiftUI
 /// Who's signed in, and which screen they're on: sign in -> first-time setup -> AI consent -> chat.
 @Observable
 final class AppModel {
-    enum Screen { case launching, signedOut, setup, consent, chat }
+    enum Screen { case launching, signedOut, setup, consent, chat }   // .chat: signed in and set up, on the tabs
+    enum Tab: Hashable { case today, chat, my, work }
 
     var screen: Screen = .launching
+    var tab = AppModel.firstTab   // kept here so coming back from the profile screen lands on the same tab
     var me: Me?
     var editingProfile = false   // setup opened from the chat's Profile button
+    var showingDemo = Demo.startsOnLaunch   // the walkthrough of what's new (Demo.swift), over whatever screen this is
 
     init() {
         Task { await start() }
+    }
+
+    private static var firstTab: Tab {
+        #if DEBUG
+        // Test builds only: SFMATE_TAB=chat or my opens on that tab (for screenshots)
+        switch ProcessInfo.processInfo.environment["SFMATE_TAB"] {
+        case "chat": return .chat
+        case "my": return .my
+        case "work": return .work
+        default: return .today
+        }
+        #else
+        return .today
+        #endif
     }
 
     var firstName: String? {
@@ -118,6 +135,9 @@ final class AppModel {
     private func forgetSession() {
         API.shared.token = nil
         Reminders.shared.signOut()   // the next person to sign in on this iPhone starts with reminders off
+        MyReminders.shared.reset()
+        Task { await Schoology.shared.forgetHere() }   // the next person on this iPhone doesn't get this Schoology
+        tab = .today
         me = nil
         editingProfile = false
         screen = .signedOut

@@ -18,6 +18,18 @@ struct RootView: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
+        ZStack {
+            screen
+            if app.showingDemo {
+                DemoView { withAnimation(.easeOut(duration: 0.3)) { app.showingDemo = false } }
+                    .transition(.opacity)
+                    .zIndex(1)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         switch app.screen {
         case .launching:
             ZStack {
@@ -31,7 +43,7 @@ struct RootView: View {
         case .consent:
             ConsentView()
         case .chat:
-            ChatView()
+            MainTabs()
         }
     }
 }

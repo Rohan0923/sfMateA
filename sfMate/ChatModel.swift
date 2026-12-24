@@ -12,14 +12,36 @@ struct ChatMessage: Identifiable {
     var sources: [Source] = []
     var state: State = .done
     var waking = false                   // no answer after a few seconds: the GPU is probably starting up
+    var status: String? = nil            // the Work tab's step under way ("Planning the calculation")
     var prompt: AnnouncementStatus? = nil // "Daily announcements are out. Want me to summarize?"
 }
 
-/// One conversation: what's on screen, what's sent as history, and the answer streaming in.
+/// The browser the Work tab's model drives (Schoology.swift).
+protocol WorkBrowser: AnyObject {
+    func look() async -> Schoology.BrowserPage?
+    func perform(_ step: BrowseStep) async
+    func beginDriving()
+    func endDriving()
+    func goHome() async
+    var unavailable: String { get }
+}
+
+/// One conversation: what's on screen, what's sent as history, and the answer streaming in. The Chat tab's goes to
+/// /chat. The Work tab's goes to /work one step at a time: the page the browser is on goes up, the model's step (a
+/// click) comes back and is done in the browser, and the page it leads to goes up, until the answer comes.
 @Observable
 final class ChatModel {
+    let path: String
+    let browser: WorkBrowser?
+
+    init(path: String = "chat", browser: WorkBrowser? = nil) {
+        self.path = path
+        self.browser = browser
+    }
+
     static let historyTurns = 6   // messages of context sent with each question (the server keeps the last 6 too)
     static let pickups = 3        // tries at picking an answer back up after its connection drops
+    static let browseSteps = 12   // clicks for one Work question, at most (the server stops the model at 8)
 
     var messages: [ChatMessage] = []
     var welcomeNote: String?
@@ -57,8 +79,12 @@ final class ChatModel {
     func send(_ raw: String, app: AppModel) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !busy else { return }
+        if let browser {
+            browse(text, history: history(), browser: browser, app: app)
+            return
+        }
         struct Body: Encodable { let message: String; let history: [[String: String]] }
-        stream("chat", body: Body(message: text, history: history()), shown: text, historyText: text, app: app)
+        stream(path, body: Body(message: text, history: history()), shown: text, historyText: text, app: app)
     }
 
     func stop() {
@@ -87,8 +113,6 @@ final class ChatModel {
         messages.append(ChatMessage(role: .user, text: shown, historyText: historyText))
         messages.append(ChatMessage(role: .bot, text: "", state: .waiting))
         let index = messages.count - 1
-        let requestID = UUID().uuidString
-        self.requestID = requestID
 
         task = Task {
             let waking = Task {
@@ -99,57 +123,142 @@ final class ChatModel {
             }
             let backgroundTime = BackgroundTime()
             defer { waking.cancel(); backgroundTime.end(); task = nil; self.requestID = nil }
-            var call: (path: String, method: String, body: (any Encodable)?) = (path, "POST", body)
-            var pickups = 0
-            while true {
-                var replaying = pickups > 0   // a pickup sends the whole answer again, from the start
-                do {
-                    for try await event in API.shared.stream(call.path, method: call.method, body: call.body,
-                                                             requestID: requestID) {
-                        guard messages.indices.contains(index) else { return }   // "New chat" cleared it
-                        if replaying {
-                            messages[index].text = ""
-                            messages[index].sources = []
-                            replaying = false
-                        }
-                        switch event {
-                        case .sources(let sources): messages[index].sources = sources
-                        case .delta(let piece):
-                            messages[index].text += piece
-                            messages[index].state = .streaming
-                            messages[index].waking = false
-                        }
+            _ = await call(path, body: body, into: index, app: app)
+        }
+    }
+
+    /// The Work tab: the model works through the student's Schoology in the browser, one step per call, until it answers.
+    private func browse(_ text: String, history: [[String: String]], browser: WorkBrowser, app: AppModel) {
+        guard app.hasAIConsent else {
+            Task { await app.requireConsent() }
+            return
+        }
+        messages.append(ChatMessage(role: .user, text: text))
+        messages.append(ChatMessage(role: .bot, text: "", state: .waiting))
+        let index = messages.count - 1
+        task = Task {
+            let backgroundTime = BackgroundTime()
+            browser.beginDriving()
+            await drive(text, history: history, browser: browser, app: app, into: index)
+            await browser.goHome()   // every question ends back on Home, ready for the next
+            browser.endDriving(); backgroundTime.end(); task = nil; self.requestID = nil
+        }
+    }
+
+    private func drive(_ text: String, history: [[String: String]], browser: WorkBrowser, app: AppModel, into index: Int) async {
+        struct Body: Encodable {
+            let message: String
+            let history: [[String: String]]
+            let run: String
+            let page: Schoology.BrowserPage
+        }
+        let run = UUID().uuidString   // this question: the server keeps its steps under this
+        var modelStepped = false      // the model has taken a step (going to Home first is the server's, not the model's)
+        messages[index].status = "Opening your Schoology"
+        for step in 0... {
+            let page = await browser.look()
+            guard !Task.isCancelled, messages.indices.contains(index) else { return stopped(index) }
+            guard let page else { return fail(index, browser.unavailable) }
+            messages[index].status = "Reading “\(page.shortTitle)”"
+            let body = Body(message: text, history: history, run: run, page: page)
+            guard case .browse(let next) = await call(path, body: body, into: index, app: app,
+                                                      wakingNote: !modelStepped) else { return }   // a cold GPU: its first step
+            modelStepped = modelStepped || next.home != true
+            guard step < Self.browseSteps else {
+                return fail(index, "I couldn't find that in your Schoology. Try asking again, a bit more specifically.")
+            }
+            messages[index].status = next.home == true ? "Going to Home"
+                : next.back == true ? "Going back" : "Clicking “\(next.label ?? "a link")”"
+            await browser.perform(next)
+            guard !Task.isCancelled, messages.indices.contains(index) else { return stopped(index) }
+        }
+    }
+
+    private enum CallEnd { case answered, browse(BrowseStep), over }
+
+    /// One streamed call, written into messages[index], picked back up if its connection drops. `.over` when it failed
+    /// or was stopped (already shown) or the message is gone. With `wakingNote` (the Work tab's first step, where the
+    /// text stays empty across several calls) the waking note shows when the model has sent nothing for a few seconds.
+    private func call(_ path: String, body: any Encodable, into index: Int, app: AppModel, wakingNote: Bool = false) async -> CallEnd {
+        let requestID = UUID().uuidString
+        self.requestID = requestID
+        let waking = wakingNote ? Task {
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled, messages.indices.contains(index) { messages[index].waking = true }
+        } : nil
+        defer {
+            waking?.cancel()
+            if wakingNote, messages.indices.contains(index) { messages[index].waking = false }
+        }
+        var call: (path: String, method: String, body: (any Encodable)?) = (path, "POST", body)
+        var pickups = 0
+        while true {
+            var replaying = pickups > 0   // a pickup sends the whole answer again, from the start
+            var browse: BrowseStep?
+            do {
+                for try await event in API.shared.stream(call.path, method: call.method, body: call.body,
+                                                         requestID: requestID) {
+                    guard messages.indices.contains(index) else { return .over }   // "New chat" cleared it
+                    if replaying {
+                        messages[index].text = ""
+                        messages[index].sources = []
+                        replaying = false
                     }
-                    guard messages.indices.contains(index) else { return }
-                    if messages[index].text.isEmpty {
-                        fail(index, "Empty response from the model.")
-                    } else {
-                        messages[index].state = .done
+                    if case .sources = event {} else if wakingNote {   // the model's own first word, not the server's hello
+                        waking?.cancel()
+                        messages[index].waking = false
                     }
-                    return
-                } catch let error as APIError where error.status == 0 && pickups < Self.pickups {
-                    // The connection dropped mid-answer, almost always because they switched apps and iOS suspended
-                    // this one. The server kept writing it: pick it back up once the app is on screen again.
-                    pickups += 1
-                    await Self.untilOnScreen()
-                    try? await Task.sleep(for: .seconds(pickups == 1 ? 0.3 : 2))   // let the network come back first
-                    guard !Task.isCancelled, messages.indices.contains(index) else {
-                        if messages.indices.contains(index) { messages[index].state = .stopped }
-                        return
+                    switch event {
+                    case .sources(let sources): messages[index].sources = sources
+                    case .delta(let piece):
+                        messages[index].text += piece
+                        messages[index].state = .streaming
+                        messages[index].waking = false
+                        messages[index].status = nil
+                    case .status(let step): messages[index].status = step
+                    case .browse(let step): browse = step
                     }
-                    call = ("answers/\(requestID)", "GET", nil)
-                } catch {
-                    guard messages.indices.contains(index) else { return }
-                    if let error = error as? APIError, error.status == -1 {
-                        messages[index].state = .stopped
-                    } else {
-                        app.handle(error)
-                        fail(index, error.localizedDescription)
-                    }
-                    return
                 }
+                guard messages.indices.contains(index) else { return .over }
+                if Task.isCancelled {   // Stop: the stream just ends
+                    stopped(index)
+                    return .over
+                }
+                if messages[index].text.isEmpty {
+                    if let browse { return .browse(browse) }
+                    fail(index, "Empty response from the model.")
+                    return .over
+                }
+                messages[index].state = .done
+                return .answered
+            } catch let error as APIError where error.status == 0 && pickups < Self.pickups {
+                // The connection dropped mid-answer, almost always because they switched apps and iOS suspended
+                // this one. The server kept writing it: pick it back up once the app is on screen again.
+                pickups += 1
+                await Self.untilOnScreen()
+                try? await Task.sleep(for: .seconds(pickups == 1 ? 0.3 : 2))   // let the network come back first
+                guard !Task.isCancelled, messages.indices.contains(index) else {
+                    if messages.indices.contains(index) { messages[index].state = .stopped }
+                    return .over
+                }
+                call = ("answers/\(requestID)", "GET", nil)
+            } catch {
+                guard messages.indices.contains(index) else { return .over }
+                if let error = error as? APIError, error.status == -1 {
+                    messages[index].state = .stopped
+                } else {
+                    app.handle(error)
+                    fail(index, error.localizedDescription)
+                }
+                return .over
             }
         }
+    }
+
+    private func stopped(_ index: Int) {
+        guard messages.indices.contains(index) else { return }
+        messages[index].state = .stopped
+        messages[index].status = nil
     }
 
     /// A suspended app can't reconnect: wait until it's back on screen.
@@ -160,8 +269,10 @@ final class ChatModel {
     }
 
     private func fail(_ index: Int, _ message: String) {
+        guard messages.indices.contains(index) else { return }
         messages[index].state = .failed
         messages[index].waking = false
+        messages[index].status = nil
         messages[index].text = message
     }
 

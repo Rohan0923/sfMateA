@@ -12,11 +12,13 @@ extension Color {
     static let sfBackground = Color(hex: 0xfaf7f2)     // warm off-white
     static let sfText = Color(hex: 0x2a1d16)
     static let sfMuted = Color(hex: 0x7d6b5d)
+    static let sfFaint = Color(hex: 0xa3968b)          // finished reminders, the tab bar's other tabs
     static let sfBorder = Color(hex: 0xe6ddd2)
     static let sfCream = Color(hex: 0xf3ede5)
     static let sfErrorText = Color(hex: 0x7a4b14)
     static let sfErrorBackground = Color(hex: 0xfbf3e8)
     static let sfErrorBorder = Color(hex: 0xe9cfae)
+    static let sfOverdue = Color(hex: 0xa53d2b)        // a warm brick red, for what's past due
 }
 
 struct GoldButtonStyle: ButtonStyle {
@@ -65,6 +67,98 @@ extension View {
         padding(.horizontal, 24).padding(.vertical, 28)
             .background(.white, in: RoundedRectangle(cornerRadius: 16))
             .shadow(color: Color.sfBrown.opacity(0.08), radius: 16, y: 8)
+    }
+}
+
+// ---------- the cards on the Today and My tabs ----------
+extension View {
+    /// A white card with a thin warm border.
+    func tabCard() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white, in: RoundedRectangle(cornerRadius: 16))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.sfBorder, lineWidth: 1))
+    }
+}
+
+/// A card's heading: the title, a quiet note beside it, and something to tap on the right.
+struct CardHead<Trailing: View>: View {
+    let title: String
+    var note = ""
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Text(title).font(.system(size: 17, weight: .bold)).foregroundStyle(Color.sfBrown)
+            if !note.isEmpty { Text(note).font(.system(size: 13)).foregroundStyle(Color.sfMuted).lineLimit(1) }
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.horizontal, 16).padding(.top, 13).padding(.bottom, 7)
+    }
+}
+
+extension CardHead where Trailing == EmptyView {
+    init(title: String, note: String = "") {
+        self.init(title: title, note: note) { EmptyView() }
+    }
+}
+
+/// "Full menu ›": gold text with a chevron.
+struct LinkLabel: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Text(text)
+            Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+        }
+        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.sfGoldDark)
+    }
+}
+
+/// "+ Add": gold text in a cream pill.
+struct PillLabel: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Color.sfGoldDark)
+            .padding(.horizontal, 12).padding(.vertical, 5)
+            .background(Color.sfCream, in: Capsule())
+    }
+}
+
+/// The thin line between two rows of a card.
+struct RowLine: View {
+    var inset: CGFloat = 16
+    var body: some View {
+        Rectangle().fill(Color.sfCream).frame(height: 1).padding(.leading, inset).padding(.trailing, 16)
+    }
+}
+
+/// Beside a message box while typing: puts the keyboard away, and the tab bar comes back with it.
+struct HideKeyboardButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "keyboard.chevron.compact.down")
+                .font(.system(size: 17, weight: .medium)).foregroundStyle(Color.sfMuted)
+                .frame(width: 34, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Hide keyboard")
+        .transition(.move(edge: .leading).combined(with: .opacity))
+    }
+}
+
+extension View {
+    /// Typing, a tap anywhere in the conversation puts the keyboard away (buttons in it still work).
+    func tapToHideKeyboard(_ typing: FocusState<Bool>.Binding) -> some View {
+        simultaneousGesture(TapGesture().onEnded { if typing.wrappedValue { typing.wrappedValue = false } })
     }
 }
 
