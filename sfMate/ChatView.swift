@@ -67,7 +67,7 @@ struct ChatView: View {
     // ---------- header: logo, new chat, profile menu, gold line ----------
     private var header: some View {
         HStack(spacing: 10) {
-            Image("Logo").resizable().scaledToFit().frame(height: 30)
+            Image("Logo").resizable().scaledToFit().frame(height: 38)
             Spacer()
             Button {
                 chat.newChat()
@@ -141,7 +141,7 @@ struct ChatView: View {
 
     private var welcome: some View {
         VStack(spacing: 0) {
-            KnightAvatar(size: 96).padding(.bottom, 14)
+            MascotAvatar(size: 96).padding(.bottom, 14)
             Text(app.firstName.map { "Hey \($0), I'm sfMate 👋" } ?? "Hey, I'm sfMate 👋")
                 .font(.system(size: 26, weight: .bold)).foregroundStyle(Color.sfBrown)
                 .multilineTextAlignment(.center).padding(.bottom, 6)
@@ -230,7 +230,7 @@ struct ChatView: View {
     }
 }
 
-/// One message: the student's (brown, right) or sfMate's (white, left, with the knight).
+/// One message: the student's (navy, right) or sfMate's (white, left, with the mascot).
 struct MessageRow: View {
     @Environment(AppModel.self) private var app
     let message: ChatMessage
@@ -249,7 +249,7 @@ struct MessageRow: View {
             }
         } else {
             HStack(alignment: .top, spacing: 8) {
-                KnightAvatar(size: 30)
+                MascotAvatar(size: 30)
                 bubble
                 Spacer(minLength: 24)
             }

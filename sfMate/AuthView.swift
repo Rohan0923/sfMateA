@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// Log in, or sign up with a school email: details first, then the 6-digit code the server emails.
+/// Log in, or sign up: which school (hsMate, a dummy for now), then details, then the 6-digit code the server emails.
 struct AuthView: View {
     @Environment(AppModel.self) private var app
 
-    enum Mode { case login, signup, verify }
+    enum Mode { case login, school, signup, verify }
     @State private var mode: Mode = .login
+    @State private var school: School?   // hsMate dummy: picked at sign-up, not sent to the server yet
     @State private var login = ""
     @State private var username = ""
     @State private var email = ""
@@ -30,6 +31,7 @@ struct AuthView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     switch mode {
                     case .login: loginForm
+                    case .school: schoolForm
                     case .signup: signupForm
                     case .verify: verifyForm
                     }
@@ -46,7 +48,7 @@ struct AuthView: View {
             .padding(.bottom, 30)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(LinearGradient(colors: [Color(hex: 0xfaf7f2), Color.sfCream], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .background(LinearGradient(colors: [Color.sfBackground, Color.sfCream], startPoint: .topLeading, endPoint: .bottomTrailing))
         .task(id: resendIn) {
             guard resendIn > 0 else { return }
             try? await Task.sleep(for: .seconds(1))
@@ -73,14 +75,53 @@ struct AuthView: View {
             }
             Button(busy ? "Logging in…" : "Log in", action: doLogin).buttonStyle(GoldButtonStyle())
                 .disabled(busy || login.isEmpty || password.isEmpty)
-            switchLink("Don't have an account?", "Sign up") { switchTo(.signup) }
+            switchLink("Don't have an account?", "Sign up") { switchTo(.school) }
         }
     }
 
-    // ---------- sign up, step 1 ----------
+    // ---------- sign up, step 1: which school (hsMate dummy) ----------
+    enum School: String, CaseIterable, Identifiable {
+        case bellarmine = "Bellarmine College Preparatory"
+        case saintFrancis = "Saint Francis High School"
+        var id: Self { self }
+    }
+
+    private var schoolForm: some View {
+        Group {
+            title("Which school are you from?")
+            labeled("School") {
+                Menu {
+                    Picker("School", selection: $school) {
+                        ForEach(School.allCases) { Text($0.rawValue).tag(Optional($0)) }
+                    }
+                } label: {
+                    HStack {
+                        Text(school?.rawValue ?? "Choose your school")
+                            .foregroundStyle(school == nil ? Color.sfFaint : Color.sfText)
+                        Spacer()
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.sfMuted)
+                    }
+                    .sfField()
+                }
+            }
+            Button("Continue") { switchTo(.signup) }.buttonStyle(GoldButtonStyle())
+                .disabled(school == nil)
+            switchLink("Already have an account?", "Log in") { switchTo(.login) }
+        }
+    }
+
+    // ---------- sign up, step 2 ----------
     private var signupForm: some View {
         Group {
             title("Create account")
+            if let school {
+                HStack(spacing: 4) {
+                    Text(school.rawValue).foregroundStyle(Color.sfMuted)
+                    Button("Change") { switchTo(.school) }.fontWeight(.semibold).tint(.sfGold)
+                }
+                .font(.system(size: 13)).frame(maxWidth: .infinity)
+            }
             if !error.isEmpty { NoticeText(text: error) }
             labeled("Username") {
                 TextField("Choose a username", text: $username)
@@ -117,7 +158,7 @@ struct AuthView: View {
         }
     }
 
-    // ---------- sign up, step 2: the emailed code ----------
+    // ---------- sign up, step 3: the emailed code ----------
     private var verifyForm: some View {
         Group {
             title("Check your email")

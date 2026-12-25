@@ -38,13 +38,13 @@ struct DemoView: View {
     @Environment(\.verticalSizeClass) private var verticalSize
 
     private static let captions: [(title: String, text: String)] = [
-        ("First, connect Schoology", "On the Work tab, tap Connect Schoology and sign in on Schoology's own page. The tour plays on its own, or tap Next to go faster."),
+        ("First, connect Schoology", "At the bottom of the Today tab, tap Connect Schoology and sign in on Schoology's own page. The tour plays on its own, or tap Next to go faster."),
         ("What's new in sfMate", "Here's what's new, and what your Schoology connection adds."),
         ("Upcoming Work", "Your Schoology To Do list, on the Today tab. Tap Don't track to take something off it, and Track again to bring it back."),
         ("Live GPA", "Worked out from your current grades, with +1 for Honors and AP. Tap Evaluate now to read your gradebook again."),
         ("Reminders", "Tap + Add on Today, or just tell sfMate in the chat. Today shows the next 7 days, 3 at a time."),
         ("Ask about your Schoology", "On the Work tab, tap a question or type your own. sfMate opens your Schoology and clicks through it while you watch."),
-        ("Things to ask", "Connect Schoology on the Work tab, then try one of these. Watch this again any time from the account menu in Chat."),
+        ("Things to ask", "Connect Schoology from the Today tab, then try one of these. Watch this again any time from the account menu in Chat."),
     ]
 
     private var last: Bool { scene == Self.captions.count - 1 }
@@ -315,7 +315,7 @@ private enum Sample {
     }
 }
 
-// ---------- 1. connecting Schoology: Connect Schoology on the Work tab, then Schoology's own sign-in page ----------
+// ---------- 1. connecting Schoology: Connect Schoology at the bottom of Today, then Schoology's own sign-in page ----------
 private struct ConnectScene: View {
     let next: () -> Void
     @State private var hand = DemoHand()
@@ -323,20 +323,19 @@ private struct ConnectScene: View {
     @State private var sheet = false
     @State private var signing = false   // Sign in tapped: Schoology's page is working on it
 
-    enum Step { case off, signingIn, reading, connected }
+    enum Step { case off, reading, connected }
 
     private static let schoologyBlue = Color(hex: 0x2f5f8a)
     private static let line = Color(hex: 0xdde1e6)
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {   // the Work tab's title, as WorkView draws it
-                    Text("Work").font(.system(size: 30, weight: .bold)).foregroundStyle(Color.sfBrown)
-                    Rectangle().fill(Color.sfGold).frame(width: 58, height: 3)
+            VStack(spacing: 14) {   // the bottom of the Today tab
+                comingUp
+                switch step {
+                case .off, .reading: schoologyCard.transition(.opacity)
+                case .connected: upcomingWork.transition(.opacity)
                 }
-                .padding(.horizontal, 4)
-                browser
             }
             .padding(.horizontal, 16)
             .fitToStage()
@@ -349,59 +348,63 @@ private struct ConnectScene: View {
         .task { await play() }
     }
 
-    /// The Work tab's live browser: the Connect Schoology note, then Schoology itself.
-    private var browser: some View {
-        let live: Color = step == .reading ? .sfGold : step == .connected ? Color(hex: 0x3f8f4f) : .sfFaint
-        return VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Circle().fill(live).frame(width: 8, height: 8)
-                Text("LIVE").font(.system(size: 11, weight: .bold)).tracking(0.6).foregroundStyle(live)
-                Text(step == .connected ? "Home" : "sfhs.schoology.com").font(.system(size: 12)).foregroundStyle(Color.sfMuted)
-                Spacer(minLength: 4)
-            }
-            .padding(.horizontal, 12).frame(height: 34)
-            Rectangle().fill(Color.sfBorder).frame(height: 1)
-            ZStack {
-                switch step {
-                case .off:
-                    note("Connect your Schoology and watch sfMate read it, live, right here.", button: true)
-                        .transition(.opacity)
-                case .signingIn:
-                    note("Signing in to Schoology…", button: false).transition(.opacity)
-                case .reading, .connected:
-                    SchoologySketch(page: .home, highlight: nil)
-                        .overlay(alignment: .bottom) {
-                            if step == .reading {
-                                HStack(spacing: 8) {
-                                    ProgressView().controlSize(.small)
-                                    Text("Reading your Schoology…").font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                                }
-                                .foregroundStyle(Color.sfBrown)
-                                .padding(.horizontal, 14).padding(.vertical, 8)
-                                .background(.white, in: Capsule())
-                                .overlay(Capsule().stroke(Color.sfBorder, lineWidth: 1))
-                                .padding(.bottom, 10)
-                                .transition(.opacity)
-                            }
-                        }
-                        .transition(.opacity)
-                }
-            }
-            .frame(height: 230)
+    /// Today's Coming up card, as TodayView draws it, with a made-up week.
+    private var comingUp: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHead(title: "Coming up") { LinkLabel("Calendar") }
+            event("Club Fair", "At lunch, in the quad", days: 3)
+            RowLine()
+            event("Spirit Week", "Dress-up days all week", days: 8)
+            Color.clear.frame(height: 6)
         }
-        .background(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.sfBorder, lineWidth: 1))
+        .tabCard()
     }
 
-    private func note(_ text: String, button: Bool) -> some View {
-        VStack(spacing: 14) {
-            Image(systemName: "sum").font(.system(size: 34, weight: .semibold)).foregroundStyle(Color.sfGold)
-            Text(text).font(.system(size: 15)).foregroundStyle(Color.sfMuted).multilineTextAlignment(.center)
-            if button { PillLabel("Connect Schoology").demoTarget("connect") }
+    private func event(_ title: String, _ detail: String, days: Int) -> some View {
+        HStack(spacing: 12) {
+            DateTile(date: Sample.ymd(days), near: days < 7)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.sfText)
+                Text(detail).font(.system(size: 13)).foregroundStyle(Color.sfMuted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            DaysAway(days: days)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 16).padding(.vertical, 9)
+    }
+
+    /// The card at the bottom of Today while Schoology isn't connected, then while it's first read (TodayView's
+    /// connectSchoologyCard).
+    private var schoologyCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHead(title: "Schoology", note: step == .off ? "not connected" : "")
+            VStack(alignment: .leading, spacing: 12) {
+                Text(step == .off
+                     ? "Connect your Schoology to see your upcoming work, what was graded today, and your GPA right here. You sign in on Schoology's own page, and your password never reaches sfMate."
+                     : "Reading your classes, calendar, and grades…")
+                    .font(.system(size: 15)).foregroundStyle(Color.sfMuted).lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if step == .off {
+                    PillLabel("Connect Schoology").demoTarget("connect")
+                } else {
+                    ProgressView()
+                }
+            }
+            .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 14)
+        }
+        .tabCard()
+    }
+
+    /// Connected: their Schoology To Do list takes the card's place.
+    private var upcomingWork: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHead(title: "Upcoming Work", note: "from your Schoology To Do")
+            AssignmentRow(item: Sample.quiz)
+            RowLine()
+            AssignmentRow(item: Sample.test)
+            Color.clear.frame(height: 6)
+        }
+        .tabCard()
     }
 
     /// The sign-in sheet: sfMate's "Sign in to Schoology" bar over Schoology's own page (a sketch of one here).
@@ -457,9 +460,8 @@ private struct ConnectScene: View {
 
     private func play() async {
         do {
-            try await pause(1.2)
+            try await pause(1.4)
             try await hand.tap("connect")
-            animate(.easeOut(duration: 0.2)) { step = .signingIn }
             animate(.spring(duration: 0.35)) { sheet = true }
             try await pause(0.8)
             try await hand.tap("signIn")
@@ -471,8 +473,8 @@ private struct ConnectScene: View {
             }
             try await hand.move(to: nil)
             try await pause(1.8)
-            animate(.easeOut(duration: 0.3)) { step = .connected }
-            try await pause(2.2)
+            animate(.easeOut(duration: 0.35)) { step = .connected }
+            try await pause(2.4)
             next()
         } catch {}
     }
@@ -488,7 +490,7 @@ private struct WelcomeScene: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            KnightAvatar(size: 88)
+            MascotAvatar(size: 88)
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(Array(Self.rows.enumerated()), id: \.offset) { index, row in
                     HStack(spacing: 14) {
@@ -894,7 +896,7 @@ private struct MateBubble<Content: View>: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            KnightAvatar(size: 30)
+            MascotAvatar(size: 30)
             VStack(alignment: .leading, spacing: 8) { content }
                 .padding(.horizontal, 15).padding(.vertical, 11)
                 .background(.white, in: UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 4,
@@ -960,7 +962,7 @@ private struct AskScene: View {
     private var browser: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                let live = status != nil ? Color.sfGold : Color(hex: 0x3f8f4f)
+                let live = status != nil ? Color.sfGold : Color.sfSuccess
                 Circle().fill(live).frame(width: 8, height: 8)
                 Text("LIVE").font(.system(size: 11, weight: .bold)).tracking(0.6).foregroundStyle(live)
                 Text(status != nil ? "sfMate is using your Schoology" : page == .home ? "Home" : "Grades")

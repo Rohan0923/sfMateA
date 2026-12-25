@@ -162,7 +162,7 @@ struct WorkView: View {
         if schoology.driving { return .sfGold }
         switch schoology.state {
         case .reading: return .sfGold
-        case .connected, .failed: return Color(hex: 0x3f8f4f)
+        case .connected, .failed: return .sfSuccess
         default: return .sfFaint
         }
     }

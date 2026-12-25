@@ -17,7 +17,7 @@ struct FeedbackView: View {
             VStack(alignment: .leading, spacing: 14) {
                 if sent {
                     VStack(spacing: 12) {
-                        KnightAvatar(size: 72)
+                        MascotAvatar(size: 72)
                         Text("Thanks! Your feedback was sent.")
                             .font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.sfBrown)
                     }

@@ -117,7 +117,7 @@ struct ReminderRow<Trailing: View>: View {
             Button(action: toggle) {
                 ZStack {
                     Circle().fill(done ? Color.sfGold : .white)
-                    Circle().strokeBorder(done ? Color.sfGold : Color(hex: 0xc9b9a8), lineWidth: 2)
+                    Circle().strokeBorder(done ? Color.sfGold : Color(hex: 0xc3c7e0), lineWidth: 2)
                     if done { Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white) }
                 }
                 .frame(width: 24, height: 24)

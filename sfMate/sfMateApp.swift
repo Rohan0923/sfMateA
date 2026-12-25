@@ -34,7 +34,7 @@ struct RootView: View {
         case .launching:
             ZStack {
                 Color.sfBackground.ignoresSafeArea()
-                KnightAvatar(size: 96)
+                MascotAvatar(size: 96)
             }
         case .signedOut:
             AuthView()

@@ -11,7 +11,7 @@ struct ConsentView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
-                KnightAvatar(size: 72).padding(.top, 32)
+                MascotAvatar(size: 72).padding(.top, 32)
                 VStack(alignment: .leading, spacing: 16) {
                     Text("sfMate uses AI to answer you")
                         .font(.system(size: 24, weight: .bold)).foregroundStyle(Color.sfBrown)
@@ -54,7 +54,7 @@ struct ConsentView: View {
             }
             .padding(.bottom, 30)
         }
-        .background(LinearGradient(colors: [Color(hex: 0xfaf7f2), Color.sfCream], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .background(LinearGradient(colors: [Color.sfBackground, Color.sfCream], startPoint: .topLeading, endPoint: .bottomTrailing))
     }
 
     private func bullet(_ text: String) -> some View {

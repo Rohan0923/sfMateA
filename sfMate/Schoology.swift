@@ -300,7 +300,7 @@ final class Schoology: NSObject, WKNavigationDelegate, WKUIDelegate {
           if (!el) return false;
           el.scrollIntoView({block: 'center', behavior: 'smooth'});
           var outline = el.style.outline, offset = el.style.outlineOffset;
-          el.style.outline = '3px solid #c9a227'; el.style.outlineOffset = '2px';
+          el.style.outline = '3px solid #5556ce'; el.style.outlineOffset = '2px';
           window.sfmClick = setTimeout(function(){ el.style.outline = outline; el.style.outlineOffset = offset; el.click(); }, 800);
           return true;
         })()

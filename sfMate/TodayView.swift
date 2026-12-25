@@ -549,8 +549,8 @@ private struct DayBadge: View {
 
     private var fill: Color {
         switch day.kind {
-        case "brown": .sfBrown
-        case "gold": .sfGold
+        case "brown": .schoolBrown
+        case "gold": .schoolGold
         default: .sfCream
         }
     }

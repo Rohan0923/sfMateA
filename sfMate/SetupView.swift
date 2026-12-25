@@ -109,7 +109,7 @@ struct SetupView: View {
             .padding(.bottom, 30)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(LinearGradient(colors: [Color(hex: 0xfaf7f2), Color.sfCream], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .background(LinearGradient(colors: [Color.sfBackground, Color.sfCream], startPoint: .topLeading, endPoint: .bottomTrailing))
         .alert("You sure?", isPresented: $confirmSkip) {
             Button("No", role: .cancel) {}
             Button("Yes") { skip() }

@@ -1,24 +1,33 @@
 import SwiftUI
 
-// The website's colors (app/static/*.html in the sfmate repo)
+// The colors, from the hsMate "Campus Aurora" palette: navy #242643, indigo #5556CE, lavender #A49AEE, mint #91DFC2,
+// off-white #F3F6FF. The same as the website (app/static/*.html in the sfmate repo). The names are from the old
+// Saint Francis brown and gold: sfGold is the accent, sfBrown the dark color.
 extension Color {
     init(hex: UInt32) {
         self.init(red: Double((hex >> 16) & 0xff) / 255, green: Double((hex >> 8) & 0xff) / 255, blue: Double(hex & 0xff) / 255)
     }
 
-    static let sfGold = Color(hex: 0xb27a3f)
-    static let sfGoldDark = Color(hex: 0x8a5d2e)       // gold for text-sized things, readable on white
-    static let sfBrown = Color(hex: 0x3e251b)
-    static let sfBackground = Color(hex: 0xfaf7f2)     // warm off-white
-    static let sfText = Color(hex: 0x2a1d16)
-    static let sfMuted = Color(hex: 0x7d6b5d)
-    static let sfFaint = Color(hex: 0xa3968b)          // finished reminders, the tab bar's other tabs
-    static let sfBorder = Color(hex: 0xe6ddd2)
-    static let sfCream = Color(hex: 0xf3ede5)
-    static let sfErrorText = Color(hex: 0x7a4b14)
-    static let sfErrorBackground = Color(hex: 0xfbf3e8)
-    static let sfErrorBorder = Color(hex: 0xe9cfae)
-    static let sfOverdue = Color(hex: 0xa53d2b)        // a warm brick red, for what's past due
+    static let sfGold = Color(hex: 0x5556ce)           // indigo: buttons, accents, focus
+    static let sfGoldDark = Color(hex: 0x4344b5)       // deeper indigo for text-sized things and pressed buttons
+    static let sfBrown = Color(hex: 0x242643)          // navy: headings, the student's chat bubbles
+    static let sfBackground = Color(hex: 0xf3f6ff)     // cool off-white
+    static let sfText = Color(hex: 0x242643)
+    static let sfMuted = Color(hex: 0x676a8c)
+    static let sfFaint = Color(hex: 0xa2a5c2)          // finished reminders, the tab bar's other tabs
+    static let sfBorder = Color(hex: 0xdde1f2)
+    static let sfCream = Color(hex: 0xeceafd)          // a lavender tint: pills and soft fills
+    static let sfLavender = Color(hex: 0xa49aee)
+    static let sfMint = Color(hex: 0x91dfc2)
+    static let sfSuccess = Color(hex: 0x23845f)        // a deeper mint, readable as text: connected, done
+    static let sfErrorText = Color(hex: 0xa12c46)
+    static let sfErrorBackground = Color(hex: 0xfdf0f3)
+    static let sfErrorBorder = Color(hex: 0xf3c6d0)
+    static let sfOverdue = Color(hex: 0xc0354f)        // a rose red, for what's past due
+
+    // Saint Francis's own brown and gold, kept for its Brown day and Gold day badges, whose names are those colors
+    static let schoolBrown = Color(hex: 0x3e251b)
+    static let schoolGold = Color(hex: 0xb27a3f)
 }
 
 struct GoldButtonStyle: ButtonStyle {
@@ -176,11 +185,11 @@ struct NoticeText: View {
     }
 }
 
-/// The knight in a gold ring (the chat avatar and the welcome screen).
-struct KnightAvatar: View {
+/// The hsMate mascot in a ring (the chat avatar and the welcome screen).
+struct MascotAvatar: View {
     var size: CGFloat = 30
     var body: some View {
-        Image("Knight")   // already cut to a circle, so it fills the ring edge to edge
+        Image("Mascot")   // already cut to a circle, so it fills the ring edge to edge
             .resizable().scaledToFit()
             .frame(width: size, height: size)
             .background(.white, in: Circle())
