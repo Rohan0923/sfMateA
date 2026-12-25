@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// Log in, or sign up: which school (hsMate, a dummy for now), then details, then the 6-digit code the server emails.
+/// Log in, or sign up: which school, then details, then the 6-digit code the server emails.
 struct AuthView: View {
     @Environment(AppModel.self) private var app
 
     enum Mode { case login, school, signup, verify }
     @State private var mode: Mode = .login
-    @State private var school: School?   // hsMate dummy: picked at sign-up, not sent to the server yet
+    @State private var school: School?   // picked at sign-up and sent with it (sfmate/app/schools.py)
     @State private var login = ""
     @State private var username = ""
     @State private var email = ""
@@ -26,7 +26,7 @@ struct AuthView: View {
         ScrollView {
             VStack(spacing: 22) {
                 Image("Logo").resizable().scaledToFit().frame(height: 64).padding(.top, 36)
-                Text("Your Saint Francis advisor").font(.system(size: 14)).foregroundStyle(Color.sfMuted)
+                Text("Your high school advisor").font(.system(size: 14)).foregroundStyle(Color.sfMuted)
 
                 VStack(alignment: .leading, spacing: 16) {
                     switch mode {
@@ -79,11 +79,18 @@ struct AuthView: View {
         }
     }
 
-    // ---------- sign up, step 1: which school (hsMate dummy) ----------
+    // ---------- sign up, step 1: which school ----------
     enum School: String, CaseIterable, Identifiable {
         case bellarmine = "Bellarmine College Preparatory"
         case saintFrancis = "Saint Francis High School"
         var id: Self { self }
+        /// The server's id for it (sfmate/app/schools.py): never change one once students have it.
+        var serverID: String {
+            switch self {
+            case .bellarmine: return "bellarmine"
+            case .saintFrancis: return "sfhs"
+            }
+        }
     }
 
     private var schoolForm: some View {
@@ -137,8 +144,10 @@ struct AuthView: View {
                         .focused($focus, equals: .email).submitLabel(.next).onSubmit { focus = .signupPassword }
                         .sfField(focused: focus == .email)
                 }
-                Text("Use your @sfhs.com school email to also get the Daily Announcements.")
-                    .font(.system(size: 12.5)).foregroundStyle(Color.sfMuted).lineSpacing(2)
+                if school == .saintFrancis {
+                    Text("Use your @sfhs.com school email to also get the Daily Announcements.")
+                        .font(.system(size: 12.5)).foregroundStyle(Color.sfMuted).lineSpacing(2)
+                }
             }
             labeled("Password") {
                 SecureField("At least 8 characters", text: $password)
@@ -237,10 +246,12 @@ struct AuthView: View {
 
     private func doSignup() {
         guard !busy else { return }
+        guard let school else { switchTo(.school); return }   // the school comes first
         guard password == confirm else { error = "Passwords do not match"; return }
         run {
             pendingEmail = try await app.startSignup(username: username.trimmingCharacters(in: .whitespaces),
-                                                     email: email.trimmingCharacters(in: .whitespaces), password: password)
+                                                     email: email.trimmingCharacters(in: .whitespaces), password: password,
+                                                     school: school.serverID)
             switchTo(.verify)
             resendIn = 60   // the server's cooldown between code emails
             focus = .code

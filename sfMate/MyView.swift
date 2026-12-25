@@ -23,7 +23,7 @@ struct MyView: View {
                     .padding(.horizontal, 4).padding(.top, 8)
                     if let notice { NoticeText(text: notice) }
                     if noReminders {
-                        Text(reminders.loaded ? "No reminders yet. Add one here, or tell sfMate in the chat: “remind me to bring cleats tomorrow at 7”."
+                        Text(reminders.loaded ? "No reminders yet. Add one here, or tell \(app.botName) in the chat: “remind me to bring cleats tomorrow at 7”."
                                               : "Loading…")
                             .font(.system(size: 15)).foregroundStyle(Color.sfMuted).lineSpacing(2)
                             .padding(16)
@@ -32,7 +32,7 @@ struct MyView: View {
                     group("Time's up", reminders.due)
                     group("Coming up", reminders.upcoming)
                     group("Done this week", reminders.done)
-                    SchoologyCard()
+                    if app.fullApp { SchoologyCard() }   // Schoology is Saint Francis's for now
                     aboutCard
                 }
                 .frame(maxWidth: 640)
@@ -130,7 +130,7 @@ struct MyView: View {
                 Button { app.openProfile() } label: { LinkLabel("Edit") }.buttonStyle(.plain)
             }
             if facts.isEmpty {
-                Text("You haven't told sfMate about yourself yet. A name and a grade make its answers fit you better.")
+                Text("You haven't told \(app.botName) about yourself yet. A name and a grade make its answers fit you better.")
                     .font(.system(size: 15)).foregroundStyle(Color.sfMuted).lineSpacing(2)
                     .padding(.horizontal, 16).padding(.top, 2)
             }
@@ -144,8 +144,9 @@ struct MyView: View {
                 }
                 .padding(.horizontal, 16).padding(.vertical, 11)
             }
-            Text(app.isSchoolMember ? "Edit is also where you pick your announcement topics and turn on liturgy and activity day alerts."
-                                    : "Edit is also where you turn on liturgy and activity day alerts.")
+            Text(!app.fullApp ? "Edit to change what \(app.botName) knows about you."
+                 : app.isSchoolMember ? "Edit is also where you pick your announcement topics and turn on liturgy and activity day alerts."
+                 : "Edit is also where you turn on liturgy and activity day alerts.")
                 .font(.system(size: 13)).foregroundStyle(Color.sfMuted).lineSpacing(2)
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 14)
         }

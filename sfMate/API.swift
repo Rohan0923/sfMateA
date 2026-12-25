@@ -33,6 +33,15 @@ struct Me: Decodable {
     let profile: Profile?
     let ai_consent: Bool?    // agreed to questions being sent to the AI provider (POST /consent)
     let school_member: Bool? // signed up with an @sfhs.com email: also gets the Daily Announcements (nobody else does)
+    let school: SchoolInfo?  // the school picked at sign-up; nil from a server from before schools (Saint Francis)
+}
+
+/// A school (sfmate/app/schools.py). `ready` false: hsMate has only a chatbot for it so far (Bellarmine), so the app shows
+/// just Chat and My.
+struct SchoolInfo: Decodable {
+    let id: String
+    let name: String
+    let ready: Bool
 }
 
 struct PendingSignup: Decodable {

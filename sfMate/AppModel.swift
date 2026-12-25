@@ -10,7 +10,7 @@ final class AppModel {
     var tab = AppModel.firstTab   // kept here so coming back from the profile screen lands on the same tab
     var me: Me?
     var editingProfile = false   // setup opened from the chat's Profile button
-    var showingDemo = Demo.startsOnLaunch   // the walkthrough of what's new (Demo.swift), over whatever screen this is
+    var showingDemo = Demo.startsOnLaunch && AppModel.savedFullApp   // the walkthrough (Demo.swift), over whatever screen this is
 
     init() {
         Task { await start() }
@@ -23,12 +23,26 @@ final class AppModel {
         case "chat": return .chat
         case "my": return .my
         case "work": return .work
-        default: return .today
+        default: return savedFullApp ? .today : .chat
         }
         #else
-        return .today
+        return savedFullApp ? .today : .chat
         #endif
     }
+
+    // ---------- the student's school ----------
+    /// Saint Francis gets everything: Today, Chat, My, Work, Schoology, and liturgy and activity day alerts. A school
+    /// hsMate only has a chatbot for (Bellarmine) gets Chat and My. Until /auth/me answers, the school last signed in on
+    /// this iPhone decides, so a Bellarmine student doesn't see Today flash up first.
+    var fullApp: Bool { me.map { $0.school?.ready ?? true } ?? AppModel.savedFullApp }
+    var tabs: [Tab] { fullApp ? [.today, .chat, .my, .work] : [.chat, .my] }
+
+    /// What the chatbot is called: sfMate at Saint Francis, hsMate everywhere else.
+    var botName: String { fullApp ? "sfMate" : "hsMate" }
+    var schoolName: String { me?.school?.name ?? "Saint Francis" }
+
+    private static let fullAppKey = "school.fullApp"
+    private static var savedFullApp: Bool { UserDefaults.standard.object(forKey: fullAppKey) as? Bool ?? true }
 
     var firstName: String? {
         guard let name = me?.profile?.first_name, !name.isEmpty else { return nil }
@@ -62,6 +76,13 @@ final class AppModel {
 
     func refreshMe() async throws {
         me = try await API.shared.send("auth/me")
+        UserDefaults.standard.set(fullApp, forKey: AppModel.fullAppKey)
+        if !tabs.contains(tab) { tab = .chat }
+        if !fullApp {
+            showingDemo = false   // the demo shows Today, Schoology, and Work, which this school doesn't have
+            // Saint Francis's liturgy and activity day alerts, if a Saint Francis login on this iPhone left them on
+            if Reminders.shared.isOn(.liturgy) || Reminders.shared.isOn(.activity) { Reminders.shared.signOut() }
+        }
     }
 
     private func enter(_ session: SessionResponse) async {
@@ -95,10 +116,12 @@ final class AppModel {
     }
 
     /// Step 1 of signing up: the server emails a 6-digit code. Returns the email it went to.
-    func startSignup(username: String, email: String, password: String) async throws -> String {
-        struct Body: Encodable { let username: String; let email: String; let password: String }
+    /// `school`: an id from the server's list ("sfhs", "bellarmine").
+    func startSignup(username: String, email: String, password: String, school: String) async throws -> String {
+        struct Body: Encodable { let username: String; let email: String; let password: String; let school: String }
         let pending: PendingSignup = try await API.shared.send("auth/signup", method: "POST",
-                                                              body: Body(username: username, email: email, password: password),
+                                                              body: Body(username: username, email: email, password: password,
+                                                                         school: school),
                                                               timeout: 30)
         return pending.email
     }
@@ -137,6 +160,7 @@ final class AppModel {
         Reminders.shared.signOut()   // the next person to sign in on this iPhone starts with reminders off
         MyReminders.shared.reset()
         Task { await Schoology.shared.forgetHere() }   // the next person on this iPhone doesn't get this Schoology
+        UserDefaults.standard.removeObject(forKey: AppModel.fullAppKey)
         tab = .today
         me = nil
         editingProfile = false

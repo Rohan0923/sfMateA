@@ -1,7 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// The signed-in app: Today, Chat, My, and Work, with the bar along the bottom to move between them.
+/// The signed-in app: Today, Chat, My, and Work (just Chat and My at a school hsMate only has a chatbot for, see
+/// AppModel.tabs), with the bar along the bottom to move between them.
 /// A tab is built the first time it's opened and then kept, so a conversation is still there after a look at Today.
 struct MainTabs: View {
     @Environment(AppModel.self) private var app
@@ -14,10 +15,10 @@ struct MainTabs: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                screen(.today) { TodayView() }
+                if app.tabs.contains(.today) { screen(.today) { TodayView() } }
                 screen(.chat) { ChatView() }
                 screen(.my) { MyView() }
-                screen(.work) { WorkView() }
+                if app.tabs.contains(.work) { screen(.work) { WorkView() } }
             }
             if !keyboardUp { bar }   // typing: the keyboard takes the bar's place
         }
@@ -31,8 +32,8 @@ struct MainTabs: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
-        .task { await Reminders.shared.sync() }   // liturgy and activity day notifications
-        .task { await Schoology.shared.refreshIfStale() }   // the student's own Schoology, if they connected it
+        .task { if app.fullApp { await Reminders.shared.sync() } }   // Saint Francis's liturgy and activity day notifications
+        .task { if app.fullApp { await Schoology.shared.refreshIfStale() } }   // the student's own Schoology, if they connected it
         .task {
             while !Task.isCancelled {   // each minute, like the website: a reminder whose time just came shows up
                 await loadReminders()
@@ -42,6 +43,7 @@ struct MainTabs: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task { await loadReminders() }
+                guard app.fullApp else { return }
                 Task { await Reminders.shared.sync() }
                 Task { await Schoology.shared.refreshIfStale() }
             }
@@ -65,10 +67,14 @@ struct MainTabs: View {
     // ---------- the bar ----------
     private var bar: some View {
         HStack(spacing: 0) {
-            tabButton(.today, "Today", symbol: "calendar")
-            tabButton(.chat, "Chat", symbol: "bubble")
-            tabButton(.my, "My", symbol: "person", badge: reminders.due.count)
-            tabButton(.work, "Work", symbol: "sum")
+            ForEach(app.tabs, id: \.self) { tab in
+                switch tab {
+                case .today: tabButton(.today, "Today", symbol: "calendar")
+                case .chat: tabButton(.chat, "Chat", symbol: "bubble")
+                case .my: tabButton(.my, "My", symbol: "person", badge: reminders.due.count)
+                case .work: tabButton(.work, "Work", symbol: "sum")
+                }
+            }
         }
         .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 2)
         .frame(maxWidth: .infinity)

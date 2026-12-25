@@ -12,8 +12,12 @@ struct ChatView: View {
     @FocusState private var typing: Bool
 
     /// The Daily Announcements are for @sfhs.com accounts only, so everyone else gets a different suggestion there.
+    /// A school hsMate only has a chatbot for gets questions its knowledge base answers.
     private var suggestions: [String] {
-        ["When is the next liturgy?",
+        guard app.fullApp else {
+            return ["What's the bell schedule?", "What's the dress code?", "When are finals?", "What clubs can I join?"]
+        }
+        return ["When is the next liturgy?",
          app.isSchoolMember ? "Announcement summary" : "What's the dress code?",
          "What's on the menu?",
          "Upcoming events this week?"]
@@ -31,7 +35,7 @@ struct ChatView: View {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive, action: deleteAccount)
         } message: {
-            Text("This permanently deletes your sfMate account, profile, and feedback. It can't be undone.")
+            Text("This permanently deletes your \(app.botName) account, profile, and feedback. It can't be undone.")
         }
         .alert("Couldn't delete your account", isPresented: Binding(get: { deleteError != nil },
                                                                     set: { if !$0 { deleteError = nil } })) {
@@ -41,7 +45,7 @@ struct ChatView: View {
         }
         .disabled(deleting)
         .task { await chat.loadWelcome(for: app) }
-        .task { await Reminders.shared.sync() }
+        .task { if app.fullApp { await Reminders.shared.sync() } }
         .task {
             while !Task.isCancelled {   // the website checks each minute too
                 await chat.checkAnnouncements(app: app)
@@ -51,7 +55,7 @@ struct ChatView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task { await chat.checkAnnouncements(app: app) }
-                Task { await Reminders.shared.sync() }   // picks up liturgy and activity days added since last time
+                if app.fullApp { Task { await Reminders.shared.sync() } }   // picks up liturgy and activity days added since last time
             }
         }
         #if DEBUG
@@ -91,10 +95,12 @@ struct ChatView: View {
                 if let me = app.me {
                     Text(app.firstName ?? me.name)
                 }
-                Button("Profile, topics & reminders", systemImage: "person.text.rectangle") { app.openProfile() }
+                Button(app.fullApp ? "Profile, topics & reminders" : "Profile", systemImage: "person.text.rectangle") { app.openProfile() }
                 Button("Send feedback", systemImage: "exclamationmark.bubble") { showFeedback = true }
-                Button("Watch the demo", systemImage: "play.circle") {
-                    withAnimation(.easeOut(duration: 0.3)) { app.showingDemo = true }
+                if app.fullApp {   // the demo is Saint Francis's tabs
+                    Button("Watch the demo", systemImage: "play.circle") {
+                        withAnimation(.easeOut(duration: 0.3)) { app.showingDemo = true }
+                    }
                 }
                 Link(destination: API.shared.baseURL.appendingPathComponent("support")) {
                     Label("Support", systemImage: "questionmark.circle")
@@ -142,7 +148,7 @@ struct ChatView: View {
     private var welcome: some View {
         VStack(spacing: 0) {
             MascotAvatar(size: 96).padding(.bottom, 14)
-            Text(app.firstName.map { "Hey \($0), I'm sfMate 👋" } ?? "Hey, I'm sfMate 👋")
+            Text(app.firstName.map { "Hey \($0), I'm \(app.botName) 👋" } ?? "Hey, I'm \(app.botName) 👋")
                 .font(.system(size: 26, weight: .bold)).foregroundStyle(Color.sfBrown)
                 .multilineTextAlignment(.center).padding(.bottom, 6)
             if chat.welcomeLoading {
@@ -161,8 +167,9 @@ struct ChatView: View {
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.sfBorder, lineWidth: 1))
                     .padding(.vertical, 10)
             }
-            Text(app.isSchoolMember ? "Ask me about announcements, the calendar, lunch, clubs, classes, or school rules."
-                                    : "Ask me about the calendar, lunch, clubs, classes, or school rules.")
+            Text(!app.fullApp ? "Ask me about \(app.schoolName): the schedule, rules, classes, clubs, sports, or retreats."
+                 : app.isSchoolMember ? "Ask me about announcements, the calendar, lunch, clubs, classes, or school rules."
+                 : "Ask me about the calendar, lunch, clubs, classes, or school rules.")
                 .font(.system(size: 15)).foregroundStyle(Color.sfMuted).multilineTextAlignment(.center)
                 .padding(.top, 4).padding(.bottom, 22)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
@@ -188,7 +195,7 @@ struct ChatView: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
             if typing { HideKeyboardButton { typing = false } }
-            TextField("Ask sfMate anything about Saint Francis…", text: $draft, axis: .vertical)
+            TextField("Ask \(app.botName) anything about \(app.schoolName)…", text: $draft, axis: .vertical)
                 .lineLimit(1...5)
                 .focused($typing)
                 .font(.system(size: 15))
@@ -271,7 +278,7 @@ struct MessageRow: View {
                         }
                     }
                     if message.waking {
-                        Text("Waking up sfMate's brain… the first question after a quiet spell can take a minute or two.")
+                        Text("Waking up \(app.botName)'s brain… the first question after a quiet spell can take a minute or two.")
                             .font(.system(size: 13)).foregroundStyle(Color.sfMuted)
                     }
                 }

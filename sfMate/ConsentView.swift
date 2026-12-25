@@ -13,23 +13,23 @@ struct ConsentView: View {
             VStack(spacing: 18) {
                 MascotAvatar(size: 72).padding(.top, 32)
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("sfMate uses AI to answer you")
+                    Text("\(app.botName) uses AI to answer you")
                         .font(.system(size: 24, weight: .bold)).foregroundStyle(Color.sfBrown)
                         .frame(maxWidth: .infinity)
                         .multilineTextAlignment(.center)
-                    Text("To write each answer, sfMate sends these to **RunPod**, the company that runs sfMate's AI model:")
+                    Text("To write each answer, \(app.botName) sends these to **RunPod**, the company that runs \(app.botName)'s AI model:")
                         .font(.system(size: 15)).foregroundStyle(Color.sfText)
                     VStack(alignment: .leading, spacing: 8) {
                         bullet("your question and the last few messages of the chat")
                         bullet("your profile details, if you filled them in (first name, grade, hobbies, favorite food)")
                         bullet("the school information that answers your question")
                     }
-                    Text("RunPod uses this only to write your answer. sfMate never sells your information or uses it for ads.")
+                    Text("RunPod uses this only to write your answer. \(app.botName) never sells your information or uses it for ads.")
                         .font(.system(size: 14)).foregroundStyle(Color.sfMuted).lineSpacing(2)
 
                     if !error.isEmpty { NoticeText(text: error) }
                     if declined {
-                        NoticeText(text: "No problem. sfMate can't answer questions without this, so the chat stays off. You can agree any time, or log out below.")
+                        NoticeText(text: "No problem. \(app.botName) can't answer questions without this, so the chat stays off. You can agree any time, or log out below.")
                     }
 
                     VStack(spacing: 4) {

@@ -1,6 +1,8 @@
 import SwiftUI
 
 /// First-time setup, and the Profile screen later: name, grade, hobbies, food, Announcement Preferences, and reminders.
+/// A school hsMate only has a chatbot for (Bellarmine) gets just the profile: no Saint Francis announcement topics or
+/// liturgy and activity day alerts.
 struct SetupView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
@@ -46,8 +48,8 @@ struct SetupView: View {
                     VStack(spacing: 6) {
                         Text(editing && hasProfile ? "Update your info" : "Let's get you set up")
                             .font(.system(size: 24, weight: .bold)).foregroundStyle(Color.sfBrown)
-                        Text(editing && hasProfile ? "Change whatever you like. sfMate will pick it up on your next message."
-                                                    : "A few quick things so sfMate actually knows who it's talking to. Everything's optional.")
+                        Text(editing && hasProfile ? "Change whatever you like. \(app.botName) will pick it up on your next message."
+                                                    : "A few quick things so \(app.botName) actually knows who it's talking to. Everything's optional.")
                             .font(.system(size: 14)).foregroundStyle(Color.sfMuted).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
@@ -55,7 +57,7 @@ struct SetupView: View {
                     if !error.isEmpty { NoticeText(text: error) }
 
                     labeled("First name") {
-                        TextField("What should sfMate call you?", text: $firstName)
+                        TextField("What should \(app.botName) call you?", text: $firstName)
                             .textContentType(.givenName).focused($focus, equals: .name)
                             .sfField(focused: focus == .name)
                     }
@@ -90,7 +92,7 @@ struct SetupView: View {
 
                     if app.isSchoolMember { announcementPreferences }   // the Daily Announcements are for school accounts only
 
-                    reminderSwitches
+                    if app.fullApp { reminderSwitches }   // Saint Francis's liturgy and activity days
 
                     if editing && app.hasAIConsent { aiSharing }
 
@@ -114,7 +116,7 @@ struct SetupView: View {
             Button("No", role: .cancel) {}
             Button("Yes") { skip() }
         } message: {
-            Text("sfMate won't know your name or grade, so answers will be a little less personal. You can always fill this in later from Profile in the chatbot.")
+            Text("\(app.botName) won't know your name or grade, so answers will be a little less personal. You can always fill this in later from Profile in the chatbot.")
         }
         .onAppear(perform: prefill)
     }
@@ -167,7 +169,7 @@ struct SetupView: View {
             }
             .background(.white, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(topicsOpen ? Color.sfGold : Color.sfBorder, lineWidth: 1))
-            hint("When sfMate summarizes the Daily Announcements for you, it covers just these (plus that day's lunch).")
+            hint("When \(app.botName) summarizes the Daily Announcements for you, it covers just these (plus that day's lunch).")
         }
     }
 
@@ -183,11 +185,11 @@ struct SetupView: View {
             .background(.white, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.sfBorder, lineWidth: 1))
             if Reminders.shared.denied {
-                NoticeText(text: "Notifications are off for sfMate. Turn them on in Settings to get reminders.")
+                NoticeText(text: "Notifications are off for \(app.botName). Turn them on in Settings to get reminders.")
                 Button("Open Settings") { openURL(Reminders.settingsURL) }
                     .font(.system(size: 13, weight: .semibold)).tint(.sfGoldDark)
             }
-            hint("sfMate sends a notification at 6 PM the day before, with what's happening and when school starts.")
+            hint("\(app.botName) sends a notification at 6 PM the day before, with what's happening and when school starts.")
         }
         .task { await Reminders.shared.checkPermission() }
     }
@@ -196,7 +198,7 @@ struct SetupView: View {
     private var aiSharing: some View {
         VStack(alignment: .leading, spacing: 7) {
             Text("AI data sharing").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.sfBrown)
-            hint("You agreed to sfMate sending your questions and profile details to RunPod, which runs its AI, to write answers.")
+            hint("You agreed to \(app.botName) sending your questions and profile details to RunPod, which runs its AI, to write answers.")
             Button("Stop sharing (turns off the chat)", role: .destructive) { confirmStopSharing = true }
                 .font(.system(size: 14, weight: .semibold))
         }
@@ -211,7 +213,7 @@ struct SetupView: View {
                 }
             }
         } message: {
-            Text("sfMate can't answer questions without it. You can turn it back on any time.")
+            Text("\(app.botName) can't answer questions without it. You can turn it back on any time.")
         }
     }
 
