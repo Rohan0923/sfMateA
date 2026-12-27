@@ -11,8 +11,7 @@ struct WorkView: View {
     @AppStorage("work.browserHidden") private var browserHidden = false   // the X on the browser: just its strip
     private let schoology = Schoology.shared
 
-    static let suggestions = ["What's due this week?", "What are my grades?",   // the demo shows these too
-                               "What are my upcoming quizzes and tests?", "What's my GPA?"]
+    static let suggestions = ["What are my grades?", "What's due this week?"]   // the demo shows these too
 
     var body: some View {
         VStack(spacing: 0) {
@@ -92,12 +91,12 @@ struct WorkView: View {
             Group {
                 switch schoology.state {
                 case .off:
-                    browserNote("Connect your Schoology and watch sfMate read it, live, right here.",
+                    browserNote("Connect your Schoology and watch hsMate read it, live, right here.",
                                 button: "Connect Schoology") { schoology.connect() }
                 case .signingIn:
                     browserNote("Signing in to Schoology…")
                 case .needsSignIn:
-                    browserNote("Schoology signed you out. Sign in again so sfMate can keep reading it.",
+                    browserNote("Schoology signed you out. Sign in again so hsMate can keep reading it.",
                                 button: "Sign in again") { schoology.connect() }
                 default:
                     BrowserView(webView: schoology.webView, interactive: !collapsed)
@@ -170,7 +169,7 @@ struct WorkView: View {
     private var stripText: String {
         guard liveBrowser else { return "sfhs.schoology.com" }
         if collapsed, let doing = activity { return doing + "…" }   // the browser's put away: say what it's doing here
-        return schoology.driving ? "sfMate is using your Schoology" : schoology.currentPage
+        return schoology.driving ? "hsMate is using your Schoology" : schoology.currentPage
     }
 
     private func browserNote(_ text: String, button: String? = nil, action: @escaping () -> Void = {}) -> some View {

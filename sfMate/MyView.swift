@@ -1,8 +1,12 @@
 import SwiftUI
 
-/// The My tab: all of your reminders (the Today tab shows the next week's, three at a time), your Schoology, and what sfMate knows about you.
+/// The My tab (Bellarmine): all of your reminders, and what hsMate knows about you. Saint Francis has no My tab: its
+/// Today page shows the next week's reminders, three at a time, and All reminders there opens this list as a sheet
+/// (`sheet`), without About you (that's Profile in Chat's account menu).
 struct MyView: View {
+    var sheet = false
     @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
     @State private var adding = false
     @State private var editing: MyReminder?
     @State private var notice: String?
@@ -19,8 +23,13 @@ struct MyView: View {
                         Text("My reminders").font(.system(size: 26, weight: .bold)).foregroundStyle(Color.sfBrown)
                         Spacer()
                         Button { adding = true } label: { PillLabel("+ Add") }.buttonStyle(.plain)
+                        if sheet {
+                            Button("Done") { dismiss() }
+                                .font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.sfGoldDark)
+                                .padding(.leading, 10)
+                        }
                     }
-                    .padding(.horizontal, 4).padding(.top, 8)
+                    .padding(.horizontal, 4).padding(.top, sheet ? 20 : 8)
                     if let notice { NoticeText(text: notice) }
                     if noReminders {
                         Text(reminders.loaded ? "No reminders yet. Add one here, or tell \(app.botName) in the chat: “remind me to bring cleats tomorrow at 7”."
@@ -32,8 +41,7 @@ struct MyView: View {
                     group("Time's up", reminders.due)
                     group("Coming up", reminders.upcoming)
                     group("Done this week", reminders.done)
-                    if app.fullApp { SchoologyCard() }   // Schoology is Saint Francis's for now
-                    aboutCard
+                    if !sheet { aboutCard }
                 }
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
@@ -45,8 +53,9 @@ struct MyView: View {
         .background(Color.sfBackground)
         .sheet(isPresented: $adding) { ReminderEditor() }
         .sheet(item: $editing) { ReminderEditor(editing: $0) }
+        .presentationDragIndicator(.visible)   // as the sheet from Today
         .task(id: app.tab) {
-            if app.tab == .my { await act { try await reminders.load() } }
+            if sheet || app.tab == .my { await act { try await reminders.load() } }
         }
     }
 

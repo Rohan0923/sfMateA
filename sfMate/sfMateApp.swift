@@ -10,6 +10,9 @@ struct sfMateApp: App {
                 .environment(app)
                 .preferredColorScheme(.light)   // the website's look is light only
                 .tint(.sfGold)
+                #if DEBUG
+                .task { await LinkSelfTest.runIfAsked() }   // SFMATE_LINKS_SELFTEST: the Work tab's guard, on stand-in pages
+                #endif
         }
     }
 }

@@ -163,11 +163,12 @@ enum StreamEvent {
 }
 
 /// A step the Work tab's model takes in the Schoology browser: click one of the numbered links or buttons the page
-/// was sent with, or go back.
+/// was sent with, open a file linked there, or go back.
 struct BrowseStep: Decodable {
     let click: Int?
     let back: Bool?
     let home: Bool?      // open Schoology's home page (an assignment question starts there, for its To Do list)
+    let open: Int?       // open a file linked there (a PDF, a Google Doc, Slides, Sheet, or Form) and read it
     let label: String?   // the link's words, to show ("Grades")
 }
 
@@ -221,12 +222,12 @@ final class API {
     private static func failure(_ status: Int, _ data: Data) -> APIError {
         let detail = (try? JSONDecoder().decode(ErrorBody.self, from: data))?.detail
         if status == 404 && (detail == nil || detail == "Not Found") {   // the server is older than this app
-            return APIError(status: status, message: "This part of sfMate isn't on its server yet. Try again in a few minutes.")
+            return APIError(status: status, message: "This part of hsMate isn't on its server yet. Try again in a few minutes.")
         }
         return APIError(status: status, message: detail ?? "Something went wrong (\(status))")
     }
 
-    private static let lost = APIError(status: 0, message: "Couldn't reach the sfMate server. Check your connection and try again.")
+    private static let lost = APIError(status: 0, message: "Couldn't reach the hsMate server. Check your connection and try again.")
 
     private static func unreachable(_ error: Error) -> APIError {
         if (error as? URLError)?.code == .cancelled { return APIError(status: -1, message: "Stopped") }

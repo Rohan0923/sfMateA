@@ -167,8 +167,8 @@ final class ChatModel {
             guard step < Self.browseSteps else {
                 return fail(index, "I couldn't find that in your Schoology. Try asking again, a bit more specifically.")
             }
-            messages[index].status = next.home == true ? "Going to Home"
-                : next.back == true ? "Going back" : "Clicking “\(next.label ?? "a link")”"
+            messages[index].status = next.home == true ? "Going to Home" : next.back == true ? "Going back"
+                : next.open != nil ? "Opening “\(next.label ?? "a file")”" : "Clicking “\(next.label ?? "a link")”"
             await browser.perform(next)
             guard !Task.isCancelled, messages.indices.contains(index) else { return stopped(index) }
         }

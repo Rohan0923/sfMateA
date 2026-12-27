@@ -28,14 +28,16 @@ final class TodayModel {
     }
 }
 
-/// Today at a glance: the day type, your reminders, lunch, the announcements for your topics, your Schoology's To Do
-/// list and what was graded today, what's coming up on the school calendar, and your GPA.
+/// Today at a glance, top to bottom: what was graded today and your Schoology's To Do list, your GPA, what's coming up
+/// on the school calendar, the day type, your reminders, lunch, the announcements for your topics, and (until it's
+/// connected) Connect Schoology.
 struct TodayView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @State private var model = TodayModel()
     @State private var adding = false
+    @State private var allReminders = false   // the full list, to edit, snooze, or delete (there's no My tab here)
     @State private var allLines = false
     @State private var notice: String?
     @State private var gpaClasses = false
@@ -57,24 +59,27 @@ struct TodayView: View {
                         .font(.system(size: 13, weight: .semibold)).tracking(0.6).foregroundStyle(Color.sfMuted)
                         .padding(.horizontal, 4).padding(.top, 6)
                     if let error = model.error, model.page == nil { NoticeText(text: error) }
-                    if let page = model.page { dayCard(page.day) }
-                    remindersCard
                     if let page = model.page {
+                        gradedTodayCard(page)
+                        upcomingWorkCard(page)
+                        gpaCard(page)
+                        comingUpCard(page)
+                        dayCard(page.day)
+                        remindersCard
                         lunchCard(page)
                         announcementsCard(page)
-                        upcomingWorkCard(page)
-                        gradedTodayCard(page)
-                        comingUpCard(page)
-                        gpaCard(page)
-                        connectSchoologyCard(page)
+                        connectSchoologyCard(page)   // last, whatever else is on the page
                         if let loadedAt = model.loadedAt {
                             Text("Updated \(loadedAt.formatted(date: .omitted, time: .shortened))")
                                 .font(.system(size: 12)).foregroundStyle(Color.sfFaint)
                                 .frame(maxWidth: .infinity).padding(.top, 2)
                                 .id("bottom")
                         }
-                    } else if model.error == nil {
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 24)
+                    } else {
+                        if model.error == nil {
+                            ProgressView().frame(maxWidth: .infinity).padding(.top, 24)
+                        }
+                        remindersCard   // they're not part of the page, so they show even when it can't load
                     }
                 }
                 .frame(maxWidth: 640)
@@ -93,6 +98,7 @@ struct TodayView: View {
         }
         .background(Color.sfBackground)
         .sheet(isPresented: $adding) { ReminderEditor() }
+        .sheet(isPresented: $allReminders) { MyView(sheet: true) }
         .task(id: app.tab) {   // every time the tab is opened
             if app.tab == .today { await refresh() }
         }
@@ -146,13 +152,14 @@ struct TodayView: View {
         let soon = reminders.soon
         let left = soon.filter { !reminders.isDone($0) }.count
         let waiting = soon.dropFirst(Self.shownReminders).filter { !reminders.isDone($0) }.count
+        let anyAtAll = !(reminders.due.isEmpty && reminders.upcoming.isEmpty && reminders.done.isEmpty)
         return VStack(alignment: .leading, spacing: 0) {
             CardHead(title: "My reminders", note: soon.isEmpty ? "" : left == 0 ? "all done" : "\(left) this week") {
                 Button { adding = true } label: { PillLabel("+ Add") }.buttonStyle(.plain)
             }
             if let notice { NoticeText(text: notice).padding(.horizontal, 16).padding(.bottom, 8) }
             if soon.isEmpty {
-                Text(reminders.loaded ? "Nothing in the next \(MyReminders.soonDays) days. Add one here, or tell sfMate in the chat." : "Loading…")
+                Text(reminders.loaded ? "Nothing in the next \(MyReminders.soonDays) days. Add one here, or tell hsMate in the chat." : "Loading…")
                     .font(.system(size: 15)).foregroundStyle(Color.sfMuted)
                     .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 14)
             } else {
@@ -160,20 +167,22 @@ struct TodayView: View {
                     if index > 0 { RowLine(inset: 52) }
                     ReminderRow(reminder: reminder) { toggle(reminder) }
                 }
-                if waiting > 0 {
-                    RowLine()
-                    Button { app.tab = .my } label: {
-                        HStack {
-                            Text("\(waiting) more").font(.system(size: 13)).foregroundStyle(Color.sfMuted)
-                            Spacer()
-                            LinkLabel("All reminders")
-                        }
-                        .padding(.horizontal, 16).padding(.vertical, 12).contentShape(Rectangle())
+            }
+            if anyAtAll {   // every reminder (past the three here, or past this week), to edit, snooze, or delete
+                RowLine()
+                Button {
+                    if app.tabs.contains(.my) { app.tab = .my } else { allReminders = true }
+                } label: {
+                    HStack {
+                        if waiting > 0 { Text("\(waiting) more").font(.system(size: 13)).foregroundStyle(Color.sfMuted) }
+                        Spacer()
+                        LinkLabel("All reminders")
                     }
-                    .buttonStyle(.plain)
-                } else {
-                    Color.clear.frame(height: 6)
+                    .padding(.horizontal, 16).padding(.vertical, 12).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+            } else if !soon.isEmpty {
+                Color.clear.frame(height: 6)
             }
         }
         .tabCard()
@@ -269,11 +278,11 @@ struct TodayView: View {
                 case "writing":
                     HStack(spacing: 10) {
                         TypingDots()
-                        Text("sfMate is reading today's announcements…").font(.system(size: 15)).foregroundStyle(Color.sfMuted)
+                        Text("hsMate is reading today's announcements…").font(.system(size: 15)).foregroundStyle(Color.sfMuted)
                     }
                     .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 14)
                 case "unavailable":
-                    cardNote("sfMate couldn't sum up today's announcements just now. It'll try again in a few minutes.")
+                    cardNote("hsMate couldn't sum up today's announcements just now. It'll try again in a few minutes.")
                 default:
                     cardNote("Today's announcements haven't come in yet.")
                 }
@@ -482,7 +491,7 @@ struct TodayView: View {
                             .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 12)
                     }
                 } else {
-                    cardNote(reading ? "Reading your grades…" : "sfMate couldn't find letter grades in your Schoology gradebook.")
+                    cardNote(reading ? "Reading your grades…" : "hsMate couldn't find letter grades in your Schoology gradebook.")
                 }
             }
             .tabCard()
@@ -490,8 +499,8 @@ struct TodayView: View {
     }
 
     // ---------- Schoology isn't connected: what connecting adds here ----------
-    /// Also stands in while the first read after connecting is under way (or if it failed), so the bottom of the page
-    /// doesn't go blank until Upcoming Work, Graded today, and GPA have something to show.
+    /// Also stands in while the first read after connecting is under way (or if it failed), until Graded today, Upcoming
+    /// Work, and GPA have something to show at the top of the page.
     @ViewBuilder
     private func connectSchoologyCard(_ page: TodayPage) -> some View {
         let state = schoology.state
@@ -502,7 +511,7 @@ struct TodayView: View {
                 CardHead(title: "Schoology", note: schoology.isConnected ? "" : "not connected")
                 VStack(alignment: .leading, spacing: 12) {
                     Text(!schoology.isConnected
-                         ? "Connect your Schoology to see your upcoming work, what was graded today, and your GPA right here. You sign in on Schoology's own page, and your password never reaches sfMate."
+                         ? "Connect your Schoology to see your upcoming work, what was graded today, and your GPA right here. You sign in on Schoology's own page, and your password never reaches hsMate."
                          : failed ?? "Reading your classes, calendar, and grades…")
                         .font(.system(size: 15)).foregroundStyle(Color.sfMuted).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -543,8 +552,8 @@ struct TodayView: View {
 }
 
 /// The big square with the day code: brown on Brown days, gold on Gold days, outlined for a liturgy or activity
-/// schedule, and a picture when the day has no code (no school, finals).
-private struct DayBadge: View {
+/// schedule, and a picture when the day has no code (no school, finals). (The demo uses it too.)
+struct DayBadge: View {
     let day: TodayPage.Day
 
     private var fill: Color {

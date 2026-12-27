@@ -195,7 +195,7 @@ struct MascotAvatar: View {
             .background(.white, in: Circle())
             .clipShape(Circle())
             .overlay(Circle().stroke(Color.sfGold, lineWidth: size > 60 ? 2 : 1.5))
-            .accessibilityLabel("sfMate")
+            .accessibilityLabel("hsMate")
     }
 }
 
@@ -210,7 +210,7 @@ struct TypingDots: View {
             }
         }
         .onAppear { withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) { phase = 1 } }
-        .accessibilityLabel("sfMate is typing")
+        .accessibilityLabel("hsMate is typing")
     }
 
     private func dotOpacity(_ i: Int) -> Double {

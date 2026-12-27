@@ -10,6 +10,7 @@ struct ChatView: View {
     @State private var deleting = false
     @State private var deleteError: String?
     @FocusState private var typing: Bool
+    private let schoology = Schoology.shared
 
     /// The Daily Announcements are for @sfhs.com accounts only, so everyone else gets a different suggestion there.
     /// A school hsMate only has a chatbot for gets questions its knowledge base answers.
@@ -96,6 +97,20 @@ struct ChatView: View {
                     Text(app.firstName ?? me.name)
                 }
                 Button(app.fullApp ? "Profile, topics & reminders" : "Profile", systemImage: "person.text.rectangle") { app.openProfile() }
+                if app.fullApp && schoology.state != .off && schoology.isConnected {   // was the My tab's Schoology card
+                    Section("Schoology") {
+                        if schoology.state == .needsSignIn {
+                            Button("Sign in to Schoology again", systemImage: "arrow.clockwise") { schoology.connect() }
+                        } else {
+                            Button("Read Schoology again", systemImage: "arrow.clockwise") { Task { await schoology.read() } }
+                                .disabled(schoology.state == .reading || schoology.driving)
+                        }
+                        Button("Disconnect Schoology", systemImage: "xmark.circle", role: .destructive) {
+                            Task { await schoology.disconnect() }
+                        }
+                        .disabled(schoology.state == .reading)
+                    }
+                }
                 Button("Send feedback", systemImage: "exclamationmark.bubble") { showFeedback = true }
                 if app.fullApp {   // the demo is Saint Francis's tabs
                     Button("Watch the demo", systemImage: "play.circle") {

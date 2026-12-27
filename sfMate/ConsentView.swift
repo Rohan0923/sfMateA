@@ -23,8 +23,11 @@ struct ConsentView: View {
                         bullet("your question and the last few messages of the chat")
                         bullet("your profile details, if you filled them in (first name, grade, hobbies, favorite food)")
                         bullet("the school information that answers your question")
+                        if app.fullApp {   // Schoology is Saint Francis's for now
+                            bullet("if you connect Schoology: the text of the Schoology pages \(app.botName) reads for you, like your classes, assignments, calendar, and grades, and of the files linked there that it opens, like PDFs and Google Docs, Slides, Sheets, and Forms")
+                        }
                     }
-                    Text("RunPod uses this only to write your answer. \(app.botName) never sells your information or uses it for ads.")
+                    Text("RunPod processes this to write your answer, as our privacy policy explains. \(app.botName) never sells your information or uses it for ads.")
                         .font(.system(size: 14)).foregroundStyle(Color.sfMuted).lineSpacing(2)
 
                     if !error.isEmpty { NoticeText(text: error) }
@@ -42,7 +45,7 @@ struct ConsentView: View {
                         }
                     }
 
-                    Text("You can change this any time in Profile, topics & reminders.")
+                    Text("You can change this any time in \(app.fullApp ? "Profile, topics & reminders" : "Profile").")
                         .font(.system(size: 12.5)).foregroundStyle(Color.sfMuted)
                         .frame(maxWidth: .infinity)
                     Link("Privacy policy", destination: API.shared.baseURL.appendingPathComponent("privacy"))

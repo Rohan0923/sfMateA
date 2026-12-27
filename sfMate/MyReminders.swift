@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The student's own reminders ("bring cleats, Tuesday 7 AM"): the same ones as the website's My page, kept on the
-/// server (/my/reminders, sfmate/app/my.py). The Today and My tabs both show them.
+/// server (/my/reminders, sfmate/app/my.py). Saint Francis sees them on Today (and its All reminders sheet), Bellarmine
+/// on the My tab.
 /// (Reminders.swift is something else: the day-before notifications for liturgy and activity days.)
 @Observable
 final class MyReminders {
@@ -171,7 +172,8 @@ struct ReminderEditor: View {
                     .sfField(focused: focused)
                 DatePicker("When", selection: $when, in: Date()...)
                     .font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.sfBrown)
-                Text("It moves to the top of your Today page when its time comes.")
+                Text(app.fullApp ? "When its time comes, it moves to the top of My reminders on your Today page."
+                                 : "When its time comes, it moves to “Time's up” at the top of your My tab.")
                     .font(.system(size: 13)).foregroundStyle(Color.sfMuted)
                 Spacer()
             }

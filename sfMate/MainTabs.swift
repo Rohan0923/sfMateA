@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The signed-in app: Today, Chat, My, and Work (just Chat and My at a school hsMate only has a chatbot for, see
+/// The signed-in app: Today, Work, and Chat (just Chat and My at a school hsMate only has a chatbot for, see
 /// AppModel.tabs), with the bar along the bottom to move between them.
 /// A tab is built the first time it's opened and then kept, so a conversation is still there after a look at Today.
 struct MainTabs: View {
@@ -17,13 +17,13 @@ struct MainTabs: View {
             ZStack {
                 if app.tabs.contains(.today) { screen(.today) { TodayView() } }
                 screen(.chat) { ChatView() }
-                screen(.my) { MyView() }
+                if app.tabs.contains(.my) { screen(.my) { MyView() } }
                 if app.tabs.contains(.work) { screen(.work) { WorkView() } }
             }
             if !keyboardUp { bar }   // typing: the keyboard takes the bar's place
         }
         .background(Color.sfBackground)
-        .sheet(isPresented: $schoology.showingSignIn) { SchoologySignInView() }   // from Today, My, or Work
+        .sheet(isPresented: $schoology.showingSignIn) { SchoologySignInView() }   // from Today or Work
         .onAppear { opened.insert(app.tab) }
         .onChange(of: app.tab) { _, tab in
             opened.insert(tab)
@@ -69,7 +69,8 @@ struct MainTabs: View {
         HStack(spacing: 0) {
             ForEach(app.tabs, id: \.self) { tab in
                 switch tab {
-                case .today: tabButton(.today, "Today", symbol: "calendar")
+                // reminders whose time has come: on My where there's a My tab, otherwise on Today (its My reminders card)
+                case .today: tabButton(.today, "Today", symbol: "calendar", badge: app.tabs.contains(.my) ? 0 : reminders.due.count)
                 case .chat: tabButton(.chat, "Chat", symbol: "bubble")
                 case .my: tabButton(.my, "My", symbol: "person", badge: reminders.due.count)
                 case .work: tabButton(.work, "Work", symbol: "sum")

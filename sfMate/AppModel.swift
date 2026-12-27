@@ -31,14 +31,16 @@ final class AppModel {
     }
 
     // ---------- the student's school ----------
-    /// Saint Francis gets everything: Today, Chat, My, Work, Schoology, and liturgy and activity day alerts. A school
-    /// hsMate only has a chatbot for (Bellarmine) gets Chat and My. Until /auth/me answers, the school last signed in on
-    /// this iPhone decides, so a Bellarmine student doesn't see Today flash up first.
+    /// Saint Francis gets everything: Today, Work, Chat, Schoology, and liturgy and activity day alerts (no My tab: its
+    /// reminders are on Today, and All reminders there opens the full list). A school hsMate only has a chatbot for
+    /// (Bellarmine) gets Chat and My, since My is where its students see the reminders they add in the chat. Until
+    /// /auth/me answers, the school last signed in on this iPhone decides, so a Bellarmine student doesn't see Today
+    /// flash up first.
     var fullApp: Bool { me.map { $0.school?.ready ?? true } ?? AppModel.savedFullApp }
-    var tabs: [Tab] { fullApp ? [.today, .chat, .my, .work] : [.chat, .my] }
+    var tabs: [Tab] { fullApp ? [.today, .work, .chat] : [.chat, .my] }   // left to right in the tab bar
 
-    /// What the chatbot is called: sfMate at Saint Francis, hsMate everywhere else.
-    var botName: String { fullApp ? "sfMate" : "hsMate" }
+    /// What the chatbot is called, at every school.
+    var botName: String { "hsMate" }
     var schoolName: String { me?.school?.name ?? "Saint Francis" }
 
     private static let fullAppKey = "school.fullApp"
@@ -52,13 +54,22 @@ final class AppModel {
     /// The student agreed to questions (and profile details) being sent to the AI provider. Apple requires asking.
     var hasAIConsent: Bool { me?.ai_consent == true }
 
+    /// Which wording of the consent screen this student agreed to on this iPhone. Raise consentText when the screen starts
+    /// listing something new that goes to RunPod, so students who agreed to the older wording see the new one once.
+    /// 2 (1.1 build 10): Saint Francis's Schoology pages and the files linked there. Bellarmine's wording hasn't changed.
+    private static let consentText = 2
+    private var consentTextKey: String { "aiConsent.text." + (me?.username ?? "") }
+    private var agreedToCurrentText: Bool {
+        !fullApp || UserDefaults.standard.integer(forKey: consentTextKey) >= AppModel.consentText
+    }
+
     /// An @sfhs.com account. The Daily Announcements are the one source that isn't public, so only these accounts get them.
     var isSchoolMember: Bool { me?.school_member == true }
 
     /// Where a signed-in student belongs: setup first, then the AI consent screen, then the chat.
     private func home(setupDone: Bool? = nil) -> Screen {
         guard setupDone ?? (me?.setup_done == true) else { return .setup }
-        return hasAIConsent ? .chat : .consent
+        return hasAIConsent && agreedToCurrentText ? .chat : .consent
     }
 
     func start() async {
@@ -97,6 +108,11 @@ final class AppModel {
         struct OK: Decodable {}
         let _: OK = try await API.shared.send("consent", method: "POST", body: Body(accepted: accepted), timeout: 30)
         try await refreshMe()
+        if accepted {
+            UserDefaults.standard.set(AppModel.consentText, forKey: consentTextKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: consentTextKey)
+        }
         editingProfile = false
         screen = home()
     }

@@ -1,14 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// The walkthrough of what's new, played over the app: connecting Schoology, Don't track on Upcoming Work, the GPA card,
-/// reminders, and asking about your Schoology on the Work tab. Each scene is a copy of the real card filled with made-up classes, and a
-/// finger does the tapping, so it looks the same whether or not this student has connected Schoology. Nothing in it
-/// touches their real reminders, tracking, or Schoology.
+/// The walkthrough, played over the app: connecting Schoology, your grades (Graded today and the GPA), Upcoming Work,
+/// liturgy and activity day alerts, and things to ask on the Work tab. Each scene is a copy of the real card filled with
+/// made-up classes, and a finger does the tapping, so it looks the same whether or not this student has connected
+/// Schoology. Nothing in it touches their real tracking, alerts, or Schoology.
 enum Demo {
     /// While true the demo plays every time the app opens. Set it to false for the App Store release: the account menu
     /// in Chat keeps "Watch the demo".
-    static let playsOnLaunch = true
+    static let playsOnLaunch = false
 
     /// How fast the tour plays: 1 is the first cut's speed, 0.75 is three-quarters of it (every pause and animation a
     /// third longer).
@@ -16,8 +16,10 @@ enum Demo {
 
     static var startsOnLaunch: Bool {
         #if DEBUG
-        // Test builds only: SFMATE_DEMO=off skips it (the scripted tests), SFMATE_DEMO=3 starts on the fourth scene
-        if ProcessInfo.processInfo.environment["SFMATE_DEMO"] == "off" { return false }
+        // Test builds only: SFMATE_DEMO=off skips it (the scripted tests), SFMATE_DEMO=3 plays it from the fourth scene
+        let demo = ProcessInfo.processInfo.environment["SFMATE_DEMO"]
+        if demo == "off" { return false }
+        if Int(demo ?? "") != nil { return true }
         #endif
         return playsOnLaunch
     }
@@ -39,12 +41,10 @@ struct DemoView: View {
 
     private static let captions: [(title: String, text: String)] = [
         ("First, connect Schoology", "At the bottom of the Today tab, tap Connect Schoology and sign in on Schoology's own page. The tour plays on its own, or tap Next to go faster."),
-        ("What's new in sfMate", "Here's what's new, and what your Schoology connection adds."),
+        ("Your grades", "At the top of Today: new scores in Graded today, and your GPA, worked out from your current grades with +1 for Honors and AP. Tap Evaluate now to read again."),
         ("Upcoming Work", "Your Schoology To Do list, on the Today tab. Tap Don't track to take something off it, and Track again to bring it back."),
-        ("Live GPA", "Worked out from your current grades, with +1 for Honors and AP. Tap Evaluate now to read your gradebook again."),
-        ("Reminders", "Tap + Add on Today, or just tell sfMate in the chat. Today shows the next 7 days, 3 at a time."),
-        ("Ask about your Schoology", "On the Work tab, tap a question or type your own. sfMate opens your Schoology and clicks through it while you watch."),
-        ("Things to ask", "Connect Schoology from the Today tab, then try one of these. Watch this again any time from the account menu in Chat."),
+        ("Liturgy and activity days", "Turn on alerts in Chat's account menu, under Profile, topics & reminders. You get one at 6 PM the night before, and Today shows the day's schedule."),
+        ("Things to ask", "On the Work tab, tap a question or type your own. hsMate clicks through your Schoology while you watch. Replay this any time from the account menu in Chat."),
     ]
 
     private var last: Bool { scene == Self.captions.count - 1 }
@@ -80,12 +80,10 @@ struct DemoView: View {
     private var stage: some View {
         switch scene {
         case 0: ConnectScene { advance(from: 0) }
-        case 1: WelcomeScene { advance(from: 1) }
+        case 1: GradesScene { advance(from: 1) }
         case 2: UpcomingScene { advance(from: 2) }
-        case 3: GPAScene { advance(from: 3) }
-        case 4: RemindersScene { advance(from: 4) }
-        case 5: AskScene { advance(from: 5) }
-        default: TryScene()
+        case 3: DaysScene { advance(from: 3) }
+        default: AskScene { advance(from: 4) }
         }
     }
 
@@ -307,12 +305,6 @@ private enum Sample {
     }
 
     static func weekday(_ offset: Int) -> String { day(offset).formatted(.dateTime.weekday(.wide)) }
-
-    /// A reminder for the cards. Negative ids, so it can never be mistaken for one of theirs.
-    static func reminder(_ id: Int, _ text: String, day offset: Int, hour: Int, minute: Int = 0) -> MyReminder {
-        MyReminder(id: id, text: text, due_at: ISO8601DateFormatter().string(from: day(offset, hour: hour, minute: minute)),
-                   due: false, done_at: nil)
-    }
 }
 
 // ---------- 1. connecting Schoology: Connect Schoology at the bottom of Today, then Schoology's own sign-in page ----------
@@ -323,19 +315,16 @@ private struct ConnectScene: View {
     @State private var sheet = false
     @State private var signing = false   // Sign in tapped: Schoology's page is working on it
 
-    enum Step { case off, reading, connected }
+    enum Step { case off, reading }
 
     private static let schoologyBlue = Color(hex: 0x2f5f8a)
     private static let line = Color(hex: 0xdde1e6)
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            VStack(spacing: 14) {   // the bottom of the Today tab
-                comingUp
-                switch step {
-                case .off, .reading: schoologyCard.transition(.opacity)
-                case .connected: upcomingWork.transition(.opacity)
-                }
+            VStack(spacing: 14) {   // the bottom of the Today tab: Connect Schoology is its last card
+                lunch
+                schoologyCard
             }
             .padding(.horizontal, 16)
             .fitToStage()
@@ -348,29 +337,27 @@ private struct ConnectScene: View {
         .task { await play() }
     }
 
-    /// Today's Coming up card, as TodayView draws it, with a made-up week.
-    private var comingUp: some View {
+    /// Today's Lunch card, the one above it, as TodayView draws it with a made-up menu.
+    private var lunch: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CardHead(title: "Coming up") { LinkLabel("Calendar") }
-            event("Club Fair", "At lunch, in the quad", days: 3)
+            CardHead(title: "Lunch today") { LinkLabel("Full menu") }
+            dish("Chicken teriyaki bowl", "", "$7.50")
             RowLine()
-            event("Spirit Week", "Dress-up days all week", days: 8)
+            dish("Margherita flatbread", "Vegetarian", "$6.75")
             Color.clear.frame(height: 6)
         }
         .tabCard()
     }
 
-    private func event(_ title: String, _ detail: String, days: Int) -> some View {
-        HStack(spacing: 12) {
-            DateTile(date: Sample.ymd(days), near: days < 7)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.sfText)
-                Text(detail).font(.system(size: 13)).foregroundStyle(Color.sfMuted)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            DaysAway(days: days)
+    private func dish(_ name: String, _ note: String, _ price: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            (Text(name).foregroundStyle(Color.sfText)
+             + Text(note.isEmpty ? "" : "  \(note)").font(.system(size: 13)).foregroundStyle(Color.sfMuted))
+                .font(.system(size: 16))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(price).font(.system(size: 13)).foregroundStyle(Color.sfMuted)
         }
-        .padding(.horizontal, 16).padding(.vertical, 9)
+        .padding(.horizontal, 16).padding(.vertical, 12)
     }
 
     /// The card at the bottom of Today while Schoology isn't connected, then while it's first read (TodayView's
@@ -380,7 +367,7 @@ private struct ConnectScene: View {
             CardHead(title: "Schoology", note: step == .off ? "not connected" : "")
             VStack(alignment: .leading, spacing: 12) {
                 Text(step == .off
-                     ? "Connect your Schoology to see your upcoming work, what was graded today, and your GPA right here. You sign in on Schoology's own page, and your password never reaches sfMate."
+                     ? "Connect your Schoology to see your upcoming work, what was graded today, and your GPA right here. You sign in on Schoology's own page, and your password never reaches hsMate."
                      : "Reading your classes, calendar, and grades…")
                     .font(.system(size: 15)).foregroundStyle(Color.sfMuted).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -391,18 +378,6 @@ private struct ConnectScene: View {
                 }
             }
             .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 14)
-        }
-        .tabCard()
-    }
-
-    /// Connected: their Schoology To Do list takes the card's place.
-    private var upcomingWork: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CardHead(title: "Upcoming Work", note: "from your Schoology To Do")
-            AssignmentRow(item: Sample.quiz)
-            RowLine()
-            AssignmentRow(item: Sample.test)
-            Color.clear.frame(height: 6)
         }
         .tabCard()
     }
@@ -439,7 +414,7 @@ private struct ConnectScene: View {
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Self.line, lineWidth: 1))
             .padding(.horizontal, 14)
-            Text("Your password goes to Schoology, never to sfMate.")
+            Text("Your password goes to Schoology, never to hsMate.")
                 .font(.system(size: 13)).foregroundStyle(Color.sfMuted)
                 .padding(.top, 10).padding(.bottom, 16)
         }
@@ -472,54 +447,135 @@ private struct ConnectScene: View {
                 step = .reading
             }
             try await hand.move(to: nil)
-            try await pause(1.8)
-            animate(.easeOut(duration: 0.35)) { step = .connected }
-            try await pause(2.4)
+            try await pause(2.6)   // what it reads shows up at the top of Today: the next scene
             next()
         } catch {}
     }
 }
 
-// ---------- 2. what's new ----------
-private struct WelcomeScene: View {
+// ---------- 2. your grades: the top of Today, with Graded today and the GPA (Upcoming Work sits between them) ----------
+private struct GradesScene: View {
     let next: () -> Void
-    @State private var shown = 0
+    @State private var hand = DemoHand()
+    @State private var reading = false
+    @State private var updated = false   // Evaluate now read the gradebook: a new Chem test score, and Chem went up to an A-
 
-    private static let rows = [("checklist", "Upcoming Work from Schoology"), ("chart.line.uptrend.xyaxis", "Your GPA, live"),
-                               ("bell", "Reminders for the week ahead"), ("sum", "Ask about your Schoology")]
+    struct Graded {
+        let title: String
+        let course: String
+        let score: String
+    }
+
+    private static let earlier = Graded(title: "Spanish 3 Vocab Quiz 7", course: "SPANISH 3", score: "19/20")
+    private static let new = Graded(title: "Chem Unit 4 Test", course: "HONORS CHEMISTRY", score: "47/50")
+
+    private var asOf: String {
+        "as of " + (updated ? Date.now.formatted(date: .omitted, time: .shortened)
+                    : Sample.day(-1).formatted(.dateTime.month(.abbreviated).day()))
+    }
 
     var body: some View {
-        VStack(spacing: 24) {
-            MascotAvatar(size: 88)
-            VStack(alignment: .leading, spacing: 14) {
-                ForEach(Array(Self.rows.enumerated()), id: \.offset) { index, row in
-                    HStack(spacing: 14) {
-                        Image(systemName: row.0)
-                            .font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.sfGoldDark)
-                            .frame(width: 40, height: 40)
-                            .background(Color.sfCream, in: RoundedRectangle(cornerRadius: 10))
-                        Text(row.1).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.sfText)
+        VStack(spacing: 12) {
+            gradedToday
+            upcomingWork
+            gpa
+        }
+        .padding(.horizontal, 16)
+        .fitToStage()
+        .demoHand(hand)
+        .task { await play() }
+    }
+
+    /// Graded today, as TodayView draws it.
+    private var gradedToday: some View {
+        let graded = (updated ? [Self.new] : []) + [Self.earlier]
+        return VStack(alignment: .leading, spacing: 0) {
+            CardHead(title: "Graded today")
+            ForEach(Array(graded.enumerated()), id: \.element.title) { index, item in
+                if index > 0 { RowLine() }
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(item.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.sfText).lineLimit(2)
+                        Text(item.course).font(.system(size: 13)).foregroundStyle(Color.sfMuted).lineLimit(1)
                     }
-                    .opacity(index < shown ? 1 : 0)
-                    .offset(y: index < shown ? 0 : 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(item.score).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.sfBrown)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 9)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            Color.clear.frame(height: 6)
+        }
+        .tabCard()
+    }
+
+    /// Upcoming Work, where it sits on Today (the next scene is about it).
+    private var upcomingWork: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHead(title: "Upcoming Work", note: "from your Schoology To Do")
+            AssignmentRow(item: Sample.quiz)
+            RowLine()
+            AssignmentRow(item: Sample.test)
+            RowLine()
+            AssignmentRow(item: Sample.extra)
+            Color.clear.frame(height: 6)
+        }
+        .tabCard()
+    }
+
+    /// The GPA card, as TodayView draws it.
+    private var gpa: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHead(title: "GPA", note: asOf) {
+                if reading {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text("Reading…").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Color.sfMuted)
+                    }
+                } else {
+                    PillLabel("Evaluate now").demoTarget("evaluate")
                 }
             }
-            .padding(20)
-            .tabCard()
+            HStack(spacing: 0) {
+                number(updated ? 4.28 : 4.22, "Weighted")
+                number(updated ? 3.78 : 3.72, "Unweighted")
+            }
+            .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 10)
+            RowLine()
+            HStack {
+                Text("From 6 classes' current letter grades").font(.system(size: 13)).foregroundStyle(Color.sfMuted)
+                Spacer()
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.sfGoldDark)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 11)
         }
-        .padding(.horizontal, 24)
-        .fitToStage()
-        .task {
-            do {
-                try await pause(0.4)
-                for index in Self.rows.indices {
-                    animate(.easeOut(duration: 0.35)) { shown = index + 1 }
-                    try await pause(0.45)
-                }
-                try await pause(2.6)
-                next()
-            } catch {}
+        .tabCard()
+    }
+
+    private func number(_ value: Double, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(String(format: "%.2f", value)).font(.system(size: 30, weight: .bold)).foregroundStyle(Color.sfBrown)
+                .contentTransition(.numericText(value: value))
+            Text(label).textCase(.uppercase)
+                .font(.system(size: 11, weight: .bold)).tracking(0.5).foregroundStyle(Color.sfGoldDark)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func play() async {
+        do {
+            try await pause(1.4)
+            try await hand.tap("evaluate")
+            animate(.easeOut(duration: 0.2)) { reading = true }
+            try await hand.move(to: nil)
+            try await pause(1.4)
+            animate(.easeOut(duration: 0.5)) {
+                reading = false
+                updated = true
+            }
+            try await pause(3.4)
+            next()
+        } catch {}
     }
 }
 
@@ -597,281 +653,122 @@ private struct AssignmentRow: View {
     }
 }
 
-// ---------- 4. the GPA card ----------
-private struct GPAScene: View {
+// ---------- 4. liturgy and activity days: the alerts, the night-before notification, then the day on Today ----------
+private struct DaysScene: View {
     let next: () -> Void
     @State private var hand = DemoHand()
-    @State private var reading = false
-    @State private var updated = false   // Evaluate now read the gradebook: Chemistry went from a B+ to an A-
-    @State private var open = false
+    @State private var liturgy = false
+    @State private var activity = false
+    @State private var banner = false
+    @State private var dayOf = false   // the next morning: Today's card for the day
 
-    private static let classes = [("Honors Chemistry", "A-", true), ("English 2 Honors", "A", true),
-                                  ("Algebra 2/Trig Honors", "B+", true), ("Spanish 3", "A", false),
-                                  ("World History", "A-", false), ("Hebrew 2", "A", false)]
-
-    private var asOf: String {
-        "as of " + (updated ? Date.now.formatted(date: .omitted, time: .shortened)
-                    : Sample.day(-1).formatted(.dateTime.month(.abbreviated).day()))
-    }
+    /// The next weekday, so the made-up liturgy isn't on a Saturday.
+    private static let offset = (1...3).first { ![1, 7].contains(Calendar.current.component(.weekday, from: Sample.day($0))) } ?? 1
+    private static let day = TodayPage.Day(label: "", badge: "L1", kind: "special", title: "Liturgy day",
+                                           detail: "8:05 AM – 2:30 PM", note: "All-School Mass")
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CardHead(title: "GPA", note: asOf) {
-                if reading {
-                    HStack(spacing: 6) {
-                        ProgressView().controlSize(.small)
-                        Text("Reading…").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Color.sfMuted)
-                    }
-                } else {
-                    PillLabel("Evaluate now").demoTarget("evaluate")
-                }
-            }
-            HStack(spacing: 0) {
-                number(updated ? 4.28 : 4.22, "Weighted")
-                number(updated ? 3.78 : 3.72, "Unweighted")
-            }
-            .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 10)
-            RowLine()
-            HStack {
-                Text("From \(Self.classes.count) classes' current letter grades").font(.system(size: 13)).foregroundStyle(Color.sfMuted)
-                Spacer()
-                Image(systemName: open ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 11, weight: .bold)).foregroundStyle(Color.sfGoldDark)
-                    .demoTarget("classes")
-            }
-            .padding(.horizontal, 16).padding(.vertical, 11)
-            if open {
-                ForEach(Self.classes, id: \.0) { course, letter, honors in
-                    HStack(spacing: 6) {
-                        Text(course).font(.system(size: 15)).foregroundStyle(Color.sfText).lineLimit(1)
-                        if honors { Text("+1").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.sfGoldDark) }
-                        Spacer()
-                        Text(letter).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.sfBrown)
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 5)
-                }
-                Text("Not your official transcript GPA: it's worked out from your grades right now, with +1 for Honors and AP.")
-                    .font(.system(size: 12)).foregroundStyle(Color.sfFaint)
-                    .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 12)
-            }
-        }
-        .tabCard()
-        .padding(.horizontal, 16)
-        .fitToStage()
-        .demoHand(hand)
-        .task { await play() }
-    }
-
-    private func number(_ value: Double, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(String(format: "%.2f", value)).font(.system(size: 30, weight: .bold)).foregroundStyle(Color.sfBrown)
-                .contentTransition(.numericText(value: value))
-            Text(label).textCase(.uppercase)
-                .font(.system(size: 11, weight: .bold)).tracking(0.5).foregroundStyle(Color.sfGoldDark)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func play() async {
-        do {
-            try await pause(1.2)
-            try await hand.tap("evaluate")
-            animate(.easeOut(duration: 0.2)) { reading = true }
-            try await pause(1.8)
-            animate(.easeOut(duration: 0.5)) {
-                reading = false
-                updated = true
-            }
-            try await pause(1.5)
-            try await hand.tap("classes")
-            animate(.easeOut(duration: 0.3)) { open = true }
-            try await pause(0.4)
-            try await hand.move(to: nil)
-            try await pause(2.6)
-            next()
-        } catch {}
-    }
-}
-
-// ---------- 5. reminders: + Add, then the chat ----------
-private struct RemindersScene: View {
-    let next: () -> Void
-    @State private var hand = DemoHand()
-    @State private var sheet = false
-    @State private var typed = ""
-    @State private var pickedDay = false
-    @State private var pickedTime = false
-    @State private var added = false
-    @State private var chatting = false
-    @State private var asked = false
-    @State private var replied = false
-    @State private var fromChat = false
-
-    private static let cleats = "Bring cleats to practice"
-    private static let nextHour = Calendar.current.nextDate(after: .now, matching: DateComponents(minute: 0),
-                                                            matchingPolicy: .nextTime) ?? .now   // where ReminderEditor starts
-    private let base = [Sample.reminder(-2, "Return library book", day: 2, hour: 8),
-                        Sample.reminder(-3, "Chem lab write-up", day: 3, hour: 21)]
-    private let new = Sample.reminder(-1, RemindersScene.cleats, day: 1, hour: 15, minute: 15)
-    private let emailed = Sample.reminder(-4, "Email Mr. K", day: 4, hour: 8)
-
-    private var list: [MyReminder] {
-        (base + (added ? [new] : []) + (fromChat ? [emailed] : [])).sorted { $0.dueDate < $1.dueDate }
-    }
-
-    private var question: String { "remind me to email Mr. K on \(Sample.weekday(4)) at 8am" }
-    private var reply: String {
-        "Got it. I'll remind you \(Sample.weekday(4)), \(Sample.day(4).formatted(.dateTime.month(.wide).day())) at 8:00 AM: **Email Mr. K**."
-    }
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack(alignment: .top) {
             ZStack {
-                if chatting {
-                    chat.transition(.opacity)
+                if dayOf {
+                    dayCard.transition(.opacity)
                 } else {
-                    card.transition(.opacity)
+                    switches.transition(.opacity)
                 }
             }
+            .padding(.horizontal, 16)
             .fitToStage()
-            if sheet {
-                Color.black.opacity(0.18).transition(.opacity).zIndex(1)
-                newReminder.transition(.move(edge: .bottom)).zIndex(2)
+            if banner {
+                notification.transition(.move(edge: .top).combined(with: .opacity)).zIndex(1)
             }
         }
         .demoHand(hand)
         .task { await play() }
     }
 
-    private var card: some View {
-        let shown = list.prefix(3)
-        return VStack(alignment: .leading, spacing: 0) {
-            CardHead(title: "My reminders", note: "\(list.count) this week") {
-                PillLabel("+ Add").demoTarget("add")
+    /// The switches in Profile, topics & reminders, as SetupView draws them.
+    private var switches: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text("Remind me the night before").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.sfBrown)
+            VStack(spacing: 0) {
+                row("Liturgy days", "L1 and L2", on: liturgy, target: "liturgy")
+                Divider().overlay(Color.sfBorder)
+                row("Activity days", "A1 – A4 schedules", on: activity, target: "activity")
             }
-            ForEach(Array(shown.enumerated()), id: \.element.id) { index, reminder in
-                if index > 0 { RowLine(inset: 52) }
-                ReminderRow(reminder: reminder) {}
+            .background(.white, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.sfBorder, lineWidth: 1))
+            Text("hsMate sends a notification at 6 PM the day before, with what's happening and when school starts.")
+                .font(.system(size: 12.5)).foregroundStyle(Color.sfMuted).lineSpacing(2)
+        }
+    }
+
+    private func row(_ label: String, _ detail: String, on: Bool, target: String) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.system(size: 15)).foregroundStyle(Color.sfText)
+                Text(detail).font(.system(size: 12.5)).foregroundStyle(Color.sfMuted)
             }
-            if list.count > shown.count {
-                RowLine()
-                HStack {
-                    Text("\(list.count - shown.count) more").font(.system(size: 13)).foregroundStyle(Color.sfMuted)
-                        .demoTarget("more")
+            Spacer()
+            Toggle("", isOn: .constant(on)).labelsHidden().tint(.sfGold).demoTarget(target)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+    }
+
+    /// The notification at 6 PM the night before, worded the way the server writes it (sfmate/app/reminders.py).
+    private var notification: some View {
+        let date = Sample.day(Self.offset).formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        return HStack(alignment: .top, spacing: 10) {
+            MascotAvatar(size: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Liturgy tomorrow").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.sfText)
                     Spacer()
-                    LinkLabel("All reminders")
+                    Text("6:00 PM").font(.system(size: 13)).foregroundStyle(Color.sfMuted)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
-            } else {
-                Color.clear.frame(height: 6)
+                Text("\(date) is an L1 day: \(Self.day.note). School starts at 8:05 AM.")
+                    .font(.system(size: 15)).foregroundStyle(Color.sfText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .tabCard()
-        .animation(.easeOut(duration: 0.3).speed(Demo.pace), value: list.map(\.id))
-        .padding(.horizontal, 16)
-    }
-
-    /// The New reminder sheet, as ReminderEditor draws it.
-    private var newReminder: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Cancel").foregroundStyle(Color.sfGoldDark)
-                Spacer()
-                Text("New reminder").fontWeight(.semibold).foregroundStyle(Color.sfText)
-                Spacer()
-                Text("Add").fontWeight(.semibold).foregroundStyle(typed.isEmpty ? Color.sfFaint : Color.sfGoldDark)
-                    .demoTarget("save")
-            }
-            .font(.system(size: 16))
-            HStack(spacing: 1) {
-                Text(typed.isEmpty ? "Bring cleats, email Mr. K, wear uniform…" : typed)
-                    .foregroundStyle(typed.isEmpty ? Color.sfFaint : Color.sfText)
-                Rectangle().fill(Color.sfGold).frame(width: 2, height: 18)
-                Spacer(minLength: 0)
-            }
-            .sfField(focused: true)
-            HStack {
-                Text("When").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.sfBrown)
-                Spacer()
-                Text(Sample.day(pickedDay ? 1 : 0).formatted(.dateTime.month(.abbreviated).day().year())).datePill()
-                    .demoTarget("date")
-                Text(pickedTime ? "3:15 PM" : Self.nextHour.formatted(date: .omitted, time: .shortened)).datePill()
-                    .demoTarget("time")
-            }
-            Text("It moves to the top of your Today page when its time comes.")
-                .font(.system(size: 13)).foregroundStyle(Color.sfMuted)
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity)
-        .background(Color.sfBackground, in: RoundedRectangle(cornerRadius: 18))
+        .padding(14)
+        .background(.white, in: RoundedRectangle(cornerRadius: 20))
         .shadow(color: .black.opacity(0.15), radius: 14, y: 2)
-        .padding(.horizontal, 10).padding(.bottom, 12)
+        .padding(.horizontal, 10).padding(.top, 8)
     }
 
-    private var chat: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if asked {
-                UserBubble(text: question).transition(.move(edge: .bottom).combined(with: .opacity))
-                MateBubble {
-                    if replied {
-                        Text(LocalizedStringKey(reply)).font(.system(size: 15)).foregroundStyle(Color.sfText).lineSpacing(3)
-                    } else {
-                        TypingDots().padding(.vertical, 4)
-                    }
-                }
-                .transition(.opacity)
+    /// Today's card for the day, as TodayView draws it.
+    private var dayCard: some View {
+        HStack(spacing: 14) {
+            DayBadge(day: Self.day)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(Self.day.title).font(.system(size: 22, weight: .bold)).foregroundStyle(Color.sfBrown)
+                Text(Self.day.detail).font(.system(size: 15)).foregroundStyle(Color.sfMuted)
+                Text(Self.day.note).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.sfGoldDark)
             }
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 16).padding(.vertical, 14)
+        .tabCard()
     }
 
     private func play() async {
         do {
             try await pause(1.0)
-            try await hand.tap("add")
-            animate(.spring(duration: 0.35)) { sheet = true }
-            try await pause(0.3)
+            try await hand.tap("liturgy")
+            animate(.easeOut(duration: 0.25)) { liturgy = true }
+            try await pause(0.4)
+            try await hand.tap("activity")
+            animate(.easeOut(duration: 0.25)) { activity = true }
+            try await pause(0.4)
             try await hand.move(to: nil)
-            for end in Self.cleats.indices {
-                typed = String(Self.cleats[...end])
-                try await pause(0.05)
-            }
+            animate(.spring(duration: 0.4)) { banner = true }   // 6 PM the night before
+            try await pause(3.2)
+            animate(.easeOut(duration: 0.3)) { banner = false }
             try await pause(0.3)
-            try await hand.tap("date")
-            animate(.easeOut(duration: 0.2)) { pickedDay = true }
-            try await pause(0.3)
-            try await hand.tap("time")
-            animate(.easeOut(duration: 0.2)) { pickedTime = true }
-            try await pause(0.5)
-            try await hand.tap("save")
-            animate(.easeOut(duration: 0.3)) { sheet = false }
-            try await pause(0.35)
-            animate(.easeOut(duration: 0.3)) { added = true }
-            try await hand.move(to: nil)
-            try await pause(1.2)
-            animate(.easeInOut(duration: 0.35)) { chatting = true }
-            try await pause(0.6)
-            animate(.easeOut(duration: 0.25)) { asked = true }
-            try await pause(1.4)
-            animate(.easeOut(duration: 0.25)) { replied = true }
+            animate(.easeInOut(duration: 0.35)) { dayOf = true }   // and on the day, it's on Today
             try await pause(2.8)
-            fromChat = true
-            animate(.easeInOut(duration: 0.35)) { chatting = false }
-            try await pause(0.8)
-            try await hand.move(to: "more")   // four this week: Today shows three, and the fourth waits
-            try await pause(1.8)
-            try await hand.move(to: nil)
-            try await pause(0.6)
             next()
         } catch {}
-    }
-}
-
-private extension Text {
-    func datePill() -> some View {
-        font(.system(size: 15)).foregroundStyle(Color.sfText)
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(Color.sfCream, in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -908,7 +805,7 @@ private struct MateBubble<Content: View>: View {
     }
 }
 
-// ---------- 6. the Work tab: a suggestion, then a question of their own ----------
+// ---------- 5. things to ask on the Work tab: a suggestion, then a question of their own ----------
 private struct AskScene: View {
     let next: () -> Void
     @State private var hand = DemoHand()
@@ -919,11 +816,12 @@ private struct AskScene: View {
     @State private var highlight: String?     // the part of the page it's reading
     @State private var draft = ""
 
-    private static let chip = "What are my upcoming quizzes and tests?"
+    private static let chip = "What's due this week?"   // one of WorkView.suggestions
     private static let typedQuestion = "What's my grade in Chem?"
     private var firstAnswer: String {
-        "Two coming up in your To Do list:\n• **\(Sample.quiz.title)**, \(Sample.weekday(Sample.quiz.days)) at 8:05 AM\n"
-            + "• **\(Sample.test.title)**, \(Sample.weekday(Sample.test.days)) at 8:05 AM"
+        "Three things in your To Do list this week:\n"
+            + [Sample.quiz, Sample.test, Sample.extra].map { "• **\($0.title)**, \(Sample.weekday($0.days)) at \($0.time)" }
+                .joined(separator: "\n")
     }
 
     var body: some View {
@@ -965,7 +863,7 @@ private struct AskScene: View {
                 let live = status != nil ? Color.sfGold : Color.sfSuccess
                 Circle().fill(live).frame(width: 8, height: 8)
                 Text("LIVE").font(.system(size: 11, weight: .bold)).tracking(0.6).foregroundStyle(live)
-                Text(status != nil ? "sfMate is using your Schoology" : page == .home ? "Home" : "Grades")
+                Text(status != nil ? "hsMate is using your Schoology" : page == .home ? "Home" : "Grades")
                     .font(.system(size: 12)).foregroundStyle(Color.sfMuted).lineLimit(1)
                 Spacer(minLength: 4)
             }
@@ -1151,40 +1049,5 @@ private struct SchoologySketch: View {
 
     private func bar(width: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: 2).fill(Self.line).frame(width: width, height: 5)
-    }
-}
-
-// ---------- 7. questions to try ----------
-private struct TryScene: View {
-    @State private var shown = 0
-
-    private static let questions = ["What's due this week?", "What are my upcoming quizzes and tests?",
-                                    "What's the chem lab about?", "What did I get on my English essay?",
-                                    "What's my grade in Chem?", "If I get an 85 on the next test, what's my grade?",
-                                    "What's my GPA?"]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            ForEach(Array(Self.questions.enumerated()), id: \.offset) { index, question in
-                Text(question)
-                    .font(.system(size: 15)).foregroundStyle(Color.sfText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14).padding(.vertical, 11)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.sfBorder, lineWidth: 1))
-                    .opacity(index < shown ? 1 : 0)
-                    .offset(y: index < shown ? 0 : 12)
-            }
-        }
-        .padding(.horizontal, 24)
-        .fitToStage()
-        .task {
-            do {
-                for count in 1...Self.questions.count {
-                    try await pause(0.22)
-                    animate(.spring(duration: 0.35)) { shown = count }
-                }
-            } catch {}
-        }
     }
 }
