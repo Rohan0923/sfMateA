@@ -6,9 +6,13 @@ import UIKit
 /// made-up classes, and a finger does the tapping, so it looks the same whether or not this student has connected
 /// Schoology. Nothing in it touches their real tracking, alerts, or Schoology.
 enum Demo {
-    /// While true the demo plays every time the app opens. Set it to false for the App Store release: the account menu
-    /// in Chat keeps "Watch the demo".
-    static let playsOnLaunch = true
+    /// While true the demo plays every time the app opens. False for the App Store release: it plays once per version
+    /// instead (below), and the account menu in Chat keeps "Watch the demo".
+    static let playsOnLaunch = false
+
+    /// The version (CFBundleShortVersionString) the demo last played for on its own. It plays once on the first open
+    /// of each version: a new install, or an update such as 1.0 to 1.1.
+    private static let playedForKey = "demo.playedForVersion"
 
     /// How fast the tour plays: 1 is the first cut's speed, 0.75 is three-quarters of it (every pause and animation a
     /// third longer).
@@ -21,7 +25,11 @@ enum Demo {
         if demo == "off" { return false }
         if Int(demo ?? "") != nil { return true }
         #endif
-        return playsOnLaunch
+        if playsOnLaunch { return true }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        if UserDefaults.standard.string(forKey: playedForKey) == version { return false }
+        UserDefaults.standard.set(version, forKey: playedForKey)   // read once, when the app starts (AppModel)
+        return true
     }
 
     fileprivate static var firstScene: Int {
