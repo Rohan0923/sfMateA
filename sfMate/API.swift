@@ -143,6 +143,7 @@ struct TodayPage: Decodable {
     let lunch: Lunch
     let announcements: Announcements?   // nil unless this is a school (@sfhs.com) account
     let coming_up: [Upcoming]
+    let special_days: [Upcoming]?   // Saint Francis's liturgy and activity days after today; nil from an older server
     let assignments: [Assignment]?   // nil unless they've connected their Schoology
     let gpa: GPA?
     let calendar_url: String

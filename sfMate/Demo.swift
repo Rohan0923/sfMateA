@@ -8,7 +8,7 @@ import UIKit
 enum Demo {
     /// While true the demo plays every time the app opens. Set it to false for the App Store release: the account menu
     /// in Chat keeps "Watch the demo".
-    static let playsOnLaunch = false
+    static let playsOnLaunch = true
 
     /// How fast the tour plays: 1 is the first cut's speed, 0.75 is three-quarters of it (every pause and animation a
     /// third longer).
@@ -40,7 +40,7 @@ struct DemoView: View {
     @Environment(\.verticalSizeClass) private var verticalSize
 
     private static let captions: [(title: String, text: String)] = [
-        ("First, connect Schoology", "At the bottom of the Today tab, tap Connect Schoology and sign in on Schoology's own page. The tour plays on its own, or tap Next to go faster."),
+        ("First, connect Schoology", "On the Today tab, tap Connect Schoology and sign in on Schoology's own page. The tour plays on its own, or tap Next to go faster."),
         ("Your grades", "At the top of Today: new scores in Graded today, and your GPA, worked out from your current grades with +1 for Honors and AP. Tap Evaluate now to read again."),
         ("Upcoming Work", "Your Schoology To Do list, on the Today tab. Tap Don't track to take something off it, and Track again to bring it back."),
         ("Liturgy and activity days", "Turn on alerts in Chat's account menu, under Profile, topics & reminders. You get one at 6 PM the night before, and Today shows the day's schedule."),
@@ -307,7 +307,7 @@ private enum Sample {
     static func weekday(_ offset: Int) -> String { day(offset).formatted(.dateTime.weekday(.wide)) }
 }
 
-// ---------- 1. connecting Schoology: Connect Schoology at the bottom of Today, then Schoology's own sign-in page ----------
+// ---------- 1. connecting Schoology: Connect Schoology near the bottom of Today, then Schoology's own sign-in page ----------
 private struct ConnectScene: View {
     let next: () -> Void
     @State private var hand = DemoHand()
@@ -322,7 +322,7 @@ private struct ConnectScene: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            VStack(spacing: 14) {   // the bottom of the Today tab: Connect Schoology is its last card
+            VStack(spacing: 14) {   // near the bottom of the Today tab, where Connect Schoology is
                 lunch
                 schoologyCard
             }
@@ -360,7 +360,7 @@ private struct ConnectScene: View {
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
 
-    /// The card at the bottom of Today while Schoology isn't connected, then while it's first read (TodayView's
+    /// The card near the bottom of Today while Schoology isn't connected, then while it's first read (TodayView's
     /// connectSchoologyCard).
     private var schoologyCard: some View {
         VStack(alignment: .leading, spacing: 0) {

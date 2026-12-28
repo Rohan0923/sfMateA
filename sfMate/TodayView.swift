@@ -39,6 +39,7 @@ struct TodayView: View {
     @State private var adding = false
     @State private var allReminders = false   // the full list, to edit, snooze, or delete (there's no My tab here)
     @State private var allLines = false
+    @State private var allSpecialDays = false
     @State private var notice: String?
     @State private var gpaClasses = false
     private let reminders = MyReminders.shared
@@ -46,6 +47,7 @@ struct TodayView: View {
     private let tracking = SchoologyTracking.shared
 
     private static let shownLines = 3       // announcement lines before "Read all"
+    private static let shownSpecialDays = 4 // liturgy and activity days before "Show all"
     private static let shownReminders = 3   // reminders at a time; the rest wait for these to be ticked off
 
     var body: some View {
@@ -60,15 +62,16 @@ struct TodayView: View {
                         .padding(.horizontal, 4).padding(.top, 6)
                     if let error = model.error, model.page == nil { NoticeText(text: error) }
                     if let page = model.page {
+                        dayCard(page.day)
                         gradedTodayCard(page)
                         upcomingWorkCard(page)
                         gpaCard(page)
                         comingUpCard(page)
-                        dayCard(page.day)
                         remindersCard
                         lunchCard(page)
                         announcementsCard(page)
-                        connectSchoologyCard(page)   // last, whatever else is on the page
+                        connectSchoologyCard(page)
+                        specialDaysCard(page)   // last, whatever else is on the page
                         if let loadedAt = model.loadedAt {
                             Text("Updated \(loadedAt.formatted(date: .omitted, time: .shortened))")
                                 .font(.system(size: 12)).foregroundStyle(Color.sfFaint)
@@ -416,21 +419,60 @@ struct TodayView: View {
                 }
                 ForEach(Array(page.coming_up.enumerated()), id: \.element) { index, item in
                     if index > 0 { RowLine() }
-                    HStack(spacing: 12) {
-                        DateTile(date: item.date, near: item.days_away < 7)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(item.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.sfText)
-                            if !item.detail.isEmpty {
-                                Text(item.detail).font(.system(size: 13)).foregroundStyle(Color.sfMuted)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        daysAway(item.days_away)
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 9)
-                    .accessibilityElement(children: .combine)
+                    upcomingRow(item)
                 }
                 Color.clear.frame(height: 6)
+            }
+            .tabCard()
+        }
+    }
+
+    private func upcomingRow(_ item: TodayPage.Upcoming) -> some View {
+        HStack(spacing: 12) {
+            DateTile(date: item.date, near: item.days_away < 7)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.sfText)
+                if !item.detail.isEmpty {
+                    Text(item.detail).font(.system(size: 13)).foregroundStyle(Color.sfMuted)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            daysAway(item.days_away)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 9)
+        .accessibilityElement(children: .combine)
+    }
+
+    // ---------- liturgy and activity days (Saint Francis): every one still ahead on the schedule calendar ----------
+    @ViewBuilder
+    private func specialDaysCard(_ page: TodayPage) -> some View {
+        if app.fullApp, let days = page.special_days, !days.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                CardHead(title: "Liturgy & activity days")
+                ForEach(Array(days.prefix(allSpecialDays ? days.count : Self.shownSpecialDays).enumerated()),
+                        id: \.element) { index, item in
+                    if index > 0 { RowLine() }
+                    upcomingRow(item)
+                }
+                if days.count > Self.shownSpecialDays {
+                    RowLine()
+                    Button { withAnimation(.easeOut(duration: 0.2)) { allSpecialDays.toggle() } } label: {
+                        HStack {
+                            Text(allSpecialDays ? "That's all on the calendar" : "\(days.count - Self.shownSpecialDays) more on the calendar")
+                                .font(.system(size: 13)).foregroundStyle(Color.sfMuted)
+                            Spacer()
+                            if allSpecialDays {
+                                Text("Show less").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.sfGoldDark)
+                            } else {
+                                LinkLabel("Show all")
+                            }
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 12).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Color.clear.frame(height: 6)
+                }
             }
             .tabCard()
         }
